@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { createClient, type Client, type InArgs, type Row } from "@libsql/client";
 import { hashPassword } from "./auth";
 import { buildOrderConfirmationEmail } from "./email-template";
 import type {
@@ -22,9 +22,43 @@ import type {
 const DATA_DIR = path.join(process.cwd(), "data");
 const SQLITE_PATH = path.join(DATA_DIR, "kora.sqlite");
 
-let instance: DatabaseSync | null = null;
+let clientInstance: Client | null = null;
+let initPromise: Promise<Client> | null = null;
 
-function mapProduct(row: Record<string, unknown>): Product {
+function isRemoteTurso(): boolean {
+  return Boolean(process.env.TURSO_DATABASE_URL?.trim());
+}
+
+function getClient(): Client {
+  if (clientInstance) return clientInstance;
+
+  const tursoUrl = process.env.TURSO_DATABASE_URL?.trim();
+  if (tursoUrl) {
+    clientInstance = createClient({
+      url: tursoUrl,
+      authToken: process.env.TURSO_AUTH_TOKEN?.trim() || undefined,
+    });
+    return clientInstance;
+  }
+
+  if (process.env.VERCEL) {
+    throw new Error(
+      "TURSO_DATABASE_URL is missing. Set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN in Vercel Environment Variables."
+    );
+  }
+
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+
+  const normalizedPath = SQLITE_PATH.replace(/\\/g, "/");
+  clientInstance = createClient({
+    url: `file:${normalizedPath}`,
+  });
+  return clientInstance;
+}
+
+function mapProduct(row: Row): Product {
   return {
     id: String(row.id),
     slug: String(row.slug),
@@ -53,7 +87,7 @@ function mapProduct(row: Record<string, unknown>): Product {
   };
 }
 
-function mapReview(row: Record<string, unknown>): Review {
+function mapReview(row: Row): Review {
   return {
     id: String(row.id),
     productId: String(row.product_id),
@@ -67,7 +101,7 @@ function mapReview(row: Record<string, unknown>): Review {
   };
 }
 
-function mapCoupon(row: Record<string, unknown>): Coupon {
+function mapCoupon(row: Row): Coupon {
   return {
     id: String(row.id),
     code: String(row.code),
@@ -80,7 +114,7 @@ function mapCoupon(row: Record<string, unknown>): Coupon {
   };
 }
 
-function mapUser(row: Record<string, unknown>): User {
+function mapUser(row: Row): User {
   return {
     id: String(row.id),
     name: String(row.name),
@@ -96,7 +130,7 @@ function mapUser(row: Record<string, unknown>): User {
   };
 }
 
-function mapOrder(row: Record<string, unknown>): Order {
+function mapOrder(row: Row): Order {
   return {
     id: String(row.id),
     orderNumber: String(row.order_number),
@@ -123,7 +157,7 @@ function mapOrder(row: Record<string, unknown>): Order {
   };
 }
 
-function seedDatabase(db: DatabaseSync) {
+async function seedDatabase(db: Client): Promise<void> {
   const daysAgo = (d: number) =>
     new Date(Date.now() - d * 24 * 60 * 60 * 1000).toISOString();
 
@@ -343,43 +377,134 @@ function seedDatabase(db: DatabaseSync) {
     },
   ];
 
-  const insertProd = db.prepare(`
-    INSERT INTO products (
-      id, slug, name, short_tagline, category, category_label, price, compare_at_price,
-      size, sizes_json, stock, featured, skin_types_json, key_actives_json,
-      ingredients, how_to_use, description, images_json, rating, review_count, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
+  const reviews = [
+    ["rev_1", "prod_oat_cleanser", "Ananya R.", "Sensitive", 5, "First cleanser that never stings my cheeks", "I used to dread washing my face in winter. This leaves zero tightness and actually takes off mineral sunscreen on the first rinse.", 1, daysAgo(18)],
+    ["rev_2", "prod_oat_cleanser", "Rohan K.", "Combination", 5, "Simple and reliable", "No strong perfume, pumps smoothly, and lasts nearly three months with twice-daily use.", 1, daysAgo(11)],
+    ["rev_3", "prod_oat_cleanser", "Meera S.", "Dry", 5, "Quietly became my everyday staple", "Bought the 150 ml first, switching to the 300 ml refill size next.", 0, daysAgo(6)],
+    ["rev_4", "prod_vit_c", "Priya N.", "Combination", 5, "Visible brightening by week four", "Pale amber liquid, absorbs immediately, and my stubborn chin marks softened noticeably without any breakouts.", 1, daysAgo(16)],
+    ["rev_5", "prod_vit_c", "Kabir M.", "Oily", 5, "Not sticky at all", "Layers cleanly under SPF even in Mumbai humidity.", 1, daysAgo(9)],
+    ["rev_6", "prod_ceramide_cream", "Divya T.", "Dry", 5, "Saved my barrier after tretinoin", "Rich texture that sinks in smoothly within a minute. Waking up without flaking around my nose finally.", 1, daysAgo(14)],
+    ["rev_7", "prod_ceramide_cream", "Sana P.", "Sensitive", 5, "Feels genuinely calming", "Zero fragrance and the ceramic-feel jar looks peaceful on the shelf.", 1, daysAgo(4)],
+    ["rev_8", "prod_mineral_spf", "Aarav D.", "Oily", 5, "No grey cast once rubbed in", "Takes 15 seconds to blend in and stays satin-matte all afternoon.", 1, daysAgo(12)],
+    ["rev_9", "prod_rosehip_oil", "Neha G.", "Dry", 5, "Two drops is plenty", "Gives skin a rested morning sheen without clogging pores.", 1, daysAgo(8)],
+    ["rev_10", "prod_chamomile_mist", "Isha V.", "Sensitive", 5, "Super fine spray nozzle", "Doesn't blast droplets at your face—just a soft cool cloud.", 1, daysAgo(7)],
+    ["rev_11", "prod_kaolin_mask", "Tanya B.", "Combination", 5, "Never feels cracking tight", "Pores look quieter after ten minutes and rinsing takes zero effort.", 1, daysAgo(5)],
+    ["rev_12", "prod_lip_balm", "Vikram J.", "Normal", 5, "Actually repairs dry lips", "No shine, no fake vanilla smell, lasts hours.", 1, daysAgo(3)],
+  ] as const;
 
-  const insertRev = db.prepare(`
-    INSERT INTO reviews (
-      id, product_id, author_name, skin_type, rating, title, comment, verified_purchase, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
+  const coupons = [
+    ["cpn_kora10", "KORA10", "percent", 10, 999, "10% off orders ₹999 and above", 1, daysAgo(30)],
+    ["cpn_glow250", "GLOW250", "fixed", 250, 1999, "₹250 off orders ₹1,999 and above", 1, daysAgo(20)],
+    ["cpn_freeship", "FREESHIP", "shipping", 0, 0, "Free standard shipping on any order", 1, daysAgo(15)],
+  ] as const;
 
-  const insertCpn = db.prepare(`
-    INSERT INTO coupons (id, code, type, value, min_subtotal, description, active, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `);
+  const addr: ShippingAddress = {
+    fullName: "Ananya Rao",
+    email: "ananya@koraskin.in",
+    phone: "9845012345",
+    line1: "42 Indiranagar 12th Main",
+    line2: "Apartment 3B",
+    city: "Bengaluru",
+    state: "Karnataka",
+    postalCode: "560038",
+    country: "India",
+  };
 
-  const insertUser = db.prepare(`
-    INSERT INTO users (
-      id, name, email, password_hash, role, phone, saved_address_json, wishlist_json, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
+  const seedOrders: Omit<Order, "emailHtml" | "emailStatus" | "emailProviderId">[] = [
+    {
+      id: "ord_seed_1",
+      orderNumber: "KRA-2026-1042",
+      userId: "usr_demo_customer",
+      items: [
+        {
+          productId: "prod_oat_cleanser",
+          slug: "cloud-oat-gel-cleanser",
+          name: "Cloud Oat Gel Cleanser",
+          size: "150 ml",
+          price: 690,
+          quantity: 1,
+          image: "/images/cleanser.jpg",
+        },
+        {
+          productId: "prod_ceramide_cream",
+          slug: "ceramide-barrier-cream",
+          name: "Ceramide Barrier Cream",
+          size: "50 ml",
+          price: 1290,
+          quantity: 1,
+          image: "/images/moisturizer.jpg",
+        },
+      ],
+      address: addr,
+      deliveryMethod: "standard",
+      paymentMethod: "upi",
+      paymentStatus: "demo_paid",
+      paymentReference: "pay_demo_UPI88412",
+      razorpayOrderId: null,
+      razorpayPaymentId: null,
+      couponCode: "KORA10",
+      subtotal: 1980,
+      discount: 198,
+      shipping: 0,
+      tax: 191,
+      total: 1782,
+      status: "Delivered",
+      createdAt: daysAgo(12),
+    },
+    {
+      id: "ord_seed_2",
+      orderNumber: "KRA-2026-1058",
+      userId: "usr_demo_customer",
+      items: [
+        {
+          productId: "prod_vit_c",
+          slug: "c15-brightening-serum",
+          name: "C15 Vitamin C Serum",
+          size: "30 ml",
+          price: 1450,
+          quantity: 1,
+          image: "/images/serum.jpg",
+        },
+        {
+          productId: "prod_mineral_spf",
+          slug: "mineral-shield-spf50",
+          name: "Mineral Shield SPF 50",
+          size: "50 ml",
+          price: 980,
+          quantity: 1,
+          image: "/images/spf.jpg",
+        },
+      ],
+      address: addr,
+      deliveryMethod: "express",
+      paymentMethod: "card",
+      paymentStatus: "demo_paid",
+      paymentReference: "pay_demo_CRD44109",
+      razorpayOrderId: null,
+      razorpayPaymentId: null,
+      couponCode: null,
+      subtotal: 2430,
+      discount: 0,
+      shipping: 199,
+      tax: 260,
+      total: 2629,
+      status: "Packed",
+      createdAt: daysAgo(2),
+    },
+  ];
 
-  const insertOrder = db.prepare(`
-    INSERT INTO orders (
-      id, order_number, user_id, items_json, address_json, delivery_method, payment_method,
-      payment_status, payment_reference, razorpay_order_id, razorpay_payment_id, coupon_code,
-      subtotal, discount, shipping, tax, total, status, email_html, email_status, email_provider_id, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
+  const statements: { sql: string; args: InArgs }[] = [];
 
-  db.exec("BEGIN TRANSACTION");
-  try {
-    for (const p of products) {
-      insertProd.run(
+  for (const p of products) {
+    statements.push({
+      sql: `
+        INSERT OR IGNORE INTO products (
+          id, slug, name, short_tagline, category, category_label, price, compare_at_price,
+          size, sizes_json, stock, featured, skin_types_json, key_actives_json,
+          ingredients, how_to_use, description, images_json, rating, review_count, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `,
+      args: [
         p.id,
         p.slug,
         p.name,
@@ -400,40 +525,39 @@ function seedDatabase(db: DatabaseSync) {
         JSON.stringify(p.images),
         p.rating,
         p.reviewCount,
-        p.createdAt
-      );
-    }
+        p.createdAt,
+      ],
+    });
+  }
 
-    const reviews = [
-      ["rev_1", "prod_oat_cleanser", "Ananya R.", "Sensitive", 5, "First cleanser that never stings my cheeks", "I used to dread washing my face in winter. This leaves zero tightness and actually takes off mineral sunscreen on the first rinse.", 1, daysAgo(18)],
-      ["rev_2", "prod_oat_cleanser", "Rohan K.", "Combination", 5, "Simple and reliable", "No strong perfume, pumps smoothly, and lasts nearly three months with twice-daily use.", 1, daysAgo(11)],
-      ["rev_3", "prod_oat_cleanser", "Meera S.", "Dry", 5, "Quietly became my everyday staple", "Bought the 150 ml first, switching to the 300 ml refill size next.", 0, daysAgo(6)],
-      ["rev_4", "prod_vit_c", "Priya N.", "Combination", 5, "Visible brightening by week four", "Pale amber liquid, absorbs immediately, and my stubborn chin marks softened noticeably without any breakouts.", 1, daysAgo(16)],
-      ["rev_5", "prod_vit_c", "Kabir M.", "Oily", 5, "Not sticky at all", "Layers cleanly under SPF even in Mumbai humidity.", 1, daysAgo(9)],
-      ["rev_6", "prod_ceramide_cream", "Divya T.", "Dry", 5, "Saved my barrier after tretinoin", "Rich texture that sinks in smoothly within a minute. Waking up without flaking around my nose finally.", 1, daysAgo(14)],
-      ["rev_7", "prod_ceramide_cream", "Sana P.", "Sensitive", 5, "Feels genuinely calming", "Zero fragrance and the ceramic-feel jar looks peaceful on the shelf.", 1, daysAgo(4)],
-      ["rev_8", "prod_mineral_spf", "Aarav D.", "Oily", 5, "No grey cast once rubbed in", "Takes 15 seconds to blend in and stays satin-matte all afternoon.", 1, daysAgo(12)],
-      ["rev_9", "prod_rosehip_oil", "Neha G.", "Dry", 5, "Two drops is plenty", "Gives skin a rested morning sheen without clogging pores.", 1, daysAgo(8)],
-      ["rev_10", "prod_chamomile_mist", "Isha V.", "Sensitive", 5, "Super fine spray nozzle", "Doesn't blast droplets at your face—just a soft cool cloud.", 1, daysAgo(7)],
-      ["rev_11", "prod_kaolin_mask", "Tanya B.", "Combination", 5, "Never feels cracking tight", "Pores look quieter after ten minutes and rinsing takes zero effort.", 1, daysAgo(5)],
-      ["rev_12", "prod_lip_balm", "Vikram J.", "Normal", 5, "Actually repairs dry lips", "No shine, no fake vanilla smell, lasts hours.", 1, daysAgo(3)],
-    ] as const;
+  for (const r of reviews) {
+    statements.push({
+      sql: `
+        INSERT OR IGNORE INTO reviews (
+          id, product_id, author_name, skin_type, rating, title, comment, verified_purchase, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `,
+      args: [...r],
+    });
+  }
 
-    for (const r of reviews) {
-      insertRev.run(...r);
-    }
+  for (const c of coupons) {
+    statements.push({
+      sql: `
+        INSERT OR IGNORE INTO coupons (id, code, type, value, min_subtotal, description, active, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `,
+      args: [...c],
+    });
+  }
 
-    const coupons = [
-      ["cpn_kora10", "KORA10", "percent", 10, 999, "10% off orders ₹999 and above", 1, daysAgo(30)],
-      ["cpn_glow250", "GLOW250", "fixed", 250, 1999, "₹250 off orders ₹1,999 and above", 1, daysAgo(20)],
-      ["cpn_freeship", "FREESHIP", "shipping", 0, 0, "Free standard shipping on any order", 1, daysAgo(15)],
-    ] as const;
-
-    for (const c of coupons) {
-      insertCpn.run(...c);
-    }
-
-    insertUser.run(
+  statements.push({
+    sql: `
+      INSERT OR IGNORE INTO users (
+        id, name, email, password_hash, role, phone, saved_address_json, wishlist_json, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `,
+    args: [
       "usr_demo_customer",
       "Ananya Rao",
       "ananya@koraskin.in",
@@ -449,10 +573,17 @@ function seedDatabase(db: DatabaseSync) {
         country: "India",
       }),
       JSON.stringify(["prod_vit_c", "prod_ceramide_cream"]),
-      daysAgo(60)
-    );
+      daysAgo(60),
+    ],
+  });
 
-    insertUser.run(
+  statements.push({
+    sql: `
+      INSERT OR IGNORE INTO users (
+        id, name, email, password_hash, role, phone, saved_address_json, wishlist_json, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `,
+    args: [
       "usr_admin",
       "Kora Studio Admin",
       "admin@koraskin.in",
@@ -461,107 +592,21 @@ function seedDatabase(db: DatabaseSync) {
       "9845000001",
       null,
       JSON.stringify([]),
-      daysAgo(90)
-    );
+      daysAgo(90),
+    ],
+  });
 
-    const addr: ShippingAddress = {
-      fullName: "Ananya Rao",
-      email: "ananya@koraskin.in",
-      phone: "9845012345",
-      line1: "42 Indiranagar 12th Main",
-      line2: "Apartment 3B",
-      city: "Bengaluru",
-      state: "Karnataka",
-      postalCode: "560038",
-      country: "India",
-    };
-
-    const seedOrders: Omit<Order, "emailHtml" | "emailStatus" | "emailProviderId">[] = [
-      {
-        id: "ord_seed_1",
-        orderNumber: "KRA-2026-1042",
-        userId: "usr_demo_customer",
-        items: [
-          {
-            productId: "prod_oat_cleanser",
-            slug: "cloud-oat-gel-cleanser",
-            name: "Cloud Oat Gel Cleanser",
-            size: "150 ml",
-            price: 690,
-            quantity: 1,
-            image: "/images/cleanser.jpg",
-          },
-          {
-            productId: "prod_ceramide_cream",
-            slug: "ceramide-barrier-cream",
-            name: "Ceramide Barrier Cream",
-            size: "50 ml",
-            price: 1290,
-            quantity: 1,
-            image: "/images/moisturizer.jpg",
-          },
-        ],
-        address: addr,
-        deliveryMethod: "standard",
-        paymentMethod: "upi",
-        paymentStatus: "demo_paid",
-        paymentReference: "pay_demo_UPI88412",
-        razorpayOrderId: null,
-        razorpayPaymentId: null,
-        couponCode: "KORA10",
-        subtotal: 1980,
-        discount: 198,
-        shipping: 0,
-        tax: 191,
-        total: 1782,
-        status: "Delivered",
-        createdAt: daysAgo(12),
-      },
-      {
-        id: "ord_seed_2",
-        orderNumber: "KRA-2026-1058",
-        userId: "usr_demo_customer",
-        items: [
-          {
-            productId: "prod_vit_c",
-            slug: "c15-brightening-serum",
-            name: "C15 Vitamin C Serum",
-            size: "30 ml",
-            price: 1450,
-            quantity: 1,
-            image: "/images/serum.jpg",
-          },
-          {
-            productId: "prod_mineral_spf",
-            slug: "mineral-shield-spf50",
-            name: "Mineral Shield SPF 50",
-            size: "50 ml",
-            price: 980,
-            quantity: 1,
-            image: "/images/spf.jpg",
-          },
-        ],
-        address: addr,
-        deliveryMethod: "express",
-        paymentMethod: "card",
-        paymentStatus: "demo_paid",
-        paymentReference: "pay_demo_CRD44109",
-        razorpayOrderId: null,
-        razorpayPaymentId: null,
-        couponCode: null,
-        subtotal: 2430,
-        discount: 0,
-        shipping: 199,
-        tax: 260,
-        total: 2629,
-        status: "Packed",
-        createdAt: daysAgo(2),
-      },
-    ];
-
-    for (const o of seedOrders) {
-      const html = buildOrderConfirmationEmail(o);
-      insertOrder.run(
+  for (const o of seedOrders) {
+    const html = buildOrderConfirmationEmail(o);
+    statements.push({
+      sql: `
+        INSERT OR IGNORE INTO orders (
+          id, order_number, user_id, items_json, address_json, delivery_method, payment_method,
+          payment_status, payment_reference, razorpay_order_id, razorpay_payment_id, coupon_code,
+          subtotal, discount, shipping, tax, total, status, email_html, email_status, email_provider_id, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `,
+      args: [
         o.id,
         o.orderNumber,
         o.userId,
@@ -583,124 +628,130 @@ function seedDatabase(db: DatabaseSync) {
         html,
         "demo_preview",
         null,
-        o.createdAt
-      );
-    }
-
-    db.exec("COMMIT");
-  } catch (err) {
-    db.exec("ROLLBACK");
-    throw err;
+        o.createdAt,
+      ],
+    });
   }
+
+  await db.batch(statements, "write");
 }
 
-export function getDb(): DatabaseSync {
-  if (instance) return instance;
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+export async function getDb(): Promise<Client> {
+  if (initPromise) return initPromise;
+
+  initPromise = (async () => {
+    const db = getClient();
+
+    if (!isRemoteTurso()) {
+      await db.execute("PRAGMA journal_mode = WAL;");
+    }
+    await db.execute("PRAGMA foreign_keys = ON;");
+
+    await db.executeMultiple(`
+      CREATE TABLE IF NOT EXISTS products (
+        id TEXT PRIMARY KEY,
+        slug TEXT UNIQUE NOT NULL,
+        name TEXT NOT NULL,
+        short_tagline TEXT NOT NULL,
+        category TEXT NOT NULL,
+        category_label TEXT NOT NULL,
+        price INTEGER NOT NULL,
+        compare_at_price INTEGER,
+        size TEXT NOT NULL,
+        sizes_json TEXT NOT NULL,
+        stock INTEGER NOT NULL DEFAULT 0,
+        featured INTEGER NOT NULL DEFAULT 0,
+        skin_types_json TEXT NOT NULL,
+        key_actives_json TEXT NOT NULL,
+        ingredients TEXT NOT NULL,
+        how_to_use TEXT NOT NULL,
+        description TEXT NOT NULL,
+        images_json TEXT NOT NULL,
+        rating REAL NOT NULL DEFAULT 0,
+        review_count INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS reviews (
+        id TEXT PRIMARY KEY,
+        product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+        author_name TEXT NOT NULL,
+        skin_type TEXT NOT NULL,
+        rating INTEGER NOT NULL,
+        title TEXT NOT NULL,
+        comment TEXT NOT NULL,
+        verified_purchase INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS coupons (
+        id TEXT PRIMARY KEY,
+        code TEXT UNIQUE NOT NULL,
+        type TEXT NOT NULL,
+        value REAL NOT NULL,
+        min_subtotal INTEGER NOT NULL DEFAULT 0,
+        description TEXT NOT NULL,
+        active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        email TEXT UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'customer',
+        phone TEXT,
+        saved_address_json TEXT,
+        wishlist_json TEXT NOT NULL DEFAULT '[]',
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS orders (
+        id TEXT PRIMARY KEY,
+        order_number TEXT UNIQUE NOT NULL,
+        user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+        items_json TEXT NOT NULL,
+        address_json TEXT NOT NULL,
+        delivery_method TEXT NOT NULL,
+        payment_method TEXT NOT NULL,
+        payment_status TEXT NOT NULL,
+        payment_reference TEXT NOT NULL,
+        razorpay_order_id TEXT,
+        razorpay_payment_id TEXT,
+        coupon_code TEXT,
+        subtotal INTEGER NOT NULL,
+        discount INTEGER NOT NULL,
+        shipping INTEGER NOT NULL,
+        tax INTEGER NOT NULL,
+        total INTEGER NOT NULL,
+        status TEXT NOT NULL,
+        email_html TEXT NOT NULL,
+        email_status TEXT NOT NULL DEFAULT 'demo_preview',
+        email_provider_id TEXT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_reviews_product ON reviews(product_id);
+      CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
+      CREATE INDEX IF NOT EXISTS idx_orders_rzp ON orders(razorpay_order_id);
+    `);
+
+    const countRes = await db.execute("SELECT COUNT(*) as count FROM products");
+    const count = Number(countRes.rows[0]?.count ?? 0);
+    if (count === 0) {
+      await seedDatabase(db);
+    }
+
+    return db;
+  })();
+
+  try {
+    return await initPromise;
+  } catch (err) {
+    initPromise = null;
+    throw err;
   }
-
-  const db = new DatabaseSync(SQLITE_PATH);
-  db.exec(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA foreign_keys = ON;
-
-    CREATE TABLE IF NOT EXISTS products (
-      id TEXT PRIMARY KEY,
-      slug TEXT UNIQUE NOT NULL,
-      name TEXT NOT NULL,
-      short_tagline TEXT NOT NULL,
-      category TEXT NOT NULL,
-      category_label TEXT NOT NULL,
-      price INTEGER NOT NULL,
-      compare_at_price INTEGER,
-      size TEXT NOT NULL,
-      sizes_json TEXT NOT NULL,
-      stock INTEGER NOT NULL DEFAULT 0,
-      featured INTEGER NOT NULL DEFAULT 0,
-      skin_types_json TEXT NOT NULL,
-      key_actives_json TEXT NOT NULL,
-      ingredients TEXT NOT NULL,
-      how_to_use TEXT NOT NULL,
-      description TEXT NOT NULL,
-      images_json TEXT NOT NULL,
-      rating REAL NOT NULL DEFAULT 0,
-      review_count INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS reviews (
-      id TEXT PRIMARY KEY,
-      product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
-      author_name TEXT NOT NULL,
-      skin_type TEXT NOT NULL,
-      rating INTEGER NOT NULL,
-      title TEXT NOT NULL,
-      comment TEXT NOT NULL,
-      verified_purchase INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS coupons (
-      id TEXT PRIMARY KEY,
-      code TEXT UNIQUE NOT NULL,
-      type TEXT NOT NULL,
-      value REAL NOT NULL,
-      min_subtotal INTEGER NOT NULL DEFAULT 0,
-      description TEXT NOT NULL,
-      active INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS users (
-      id TEXT PRIMARY KEY,
-      name TEXT NOT NULL,
-      email TEXT UNIQUE NOT NULL,
-      password_hash TEXT NOT NULL,
-      role TEXT NOT NULL DEFAULT 'customer',
-      phone TEXT,
-      saved_address_json TEXT,
-      wishlist_json TEXT NOT NULL DEFAULT '[]',
-      created_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS orders (
-      id TEXT PRIMARY KEY,
-      order_number TEXT UNIQUE NOT NULL,
-      user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
-      items_json TEXT NOT NULL,
-      address_json TEXT NOT NULL,
-      delivery_method TEXT NOT NULL,
-      payment_method TEXT NOT NULL,
-      payment_status TEXT NOT NULL,
-      payment_reference TEXT NOT NULL,
-      razorpay_order_id TEXT,
-      razorpay_payment_id TEXT,
-      coupon_code TEXT,
-      subtotal INTEGER NOT NULL,
-      discount INTEGER NOT NULL,
-      shipping INTEGER NOT NULL,
-      tax INTEGER NOT NULL,
-      total INTEGER NOT NULL,
-      status TEXT NOT NULL,
-      email_html TEXT NOT NULL,
-      email_status TEXT NOT NULL DEFAULT 'demo_preview',
-      email_provider_id TEXT,
-      created_at TEXT NOT NULL
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_reviews_product ON reviews(product_id);
-    CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
-    CREATE INDEX IF NOT EXISTS idx_orders_rzp ON orders(razorpay_order_id);
-  `);
-
-  const countRow = db.prepare("SELECT COUNT(*) as count FROM products").get();
-  if (!countRow || Number(countRow.count) === 0) {
-    seedDatabase(db);
-  }
-
-  instance = db;
-  return db;
 }
 
 export function slugify(text: string): string {
@@ -715,16 +766,16 @@ export function makeId(prefix: string): string {
   return `${prefix}_${crypto.randomBytes(6).toString("hex")}`;
 }
 
-export function generateOrderNumber(): string {
-  const db = getDb();
-  const row = db.prepare("SELECT COUNT(*) as count FROM orders").get();
-  const count = Number(row?.count || 0);
+export async function generateOrderNumber(): Promise<string> {
+  const db = await getDb();
+  const res = await db.execute("SELECT COUNT(*) as count FROM orders");
+  const count = Number(res.rows[0]?.count ?? 0);
   const year = new Date().getFullYear();
   return `KRA-${year}-${1060 + count + Math.floor(Math.random() * 9)}`;
 }
 
 // ---------- Products ----------
-export function listProducts(filters?: {
+export async function listProducts(filters?: {
   q?: string;
   category?: string;
   sort?: string;
@@ -732,10 +783,10 @@ export function listProducts(filters?: {
   inStockOnly?: boolean;
   minPrice?: number;
   maxPrice?: number;
-}): Product[] {
-  const db = getDb();
-  const rows = db.prepare("SELECT * FROM products").all();
-  let items = rows.map(mapProduct);
+}): Promise<Product[]> {
+  const db = await getDb();
+  const res = await db.execute("SELECT * FROM products");
+  let items = res.rows.map(mapProduct);
 
   if (filters?.featured) items = items.filter((p) => p.featured);
   if (filters?.category && filters.category !== "all") {
@@ -780,306 +831,351 @@ export function listProducts(filters?: {
   return items;
 }
 
-export function getProductByIdOrSlug(idOrSlug: string): Product | null {
-  const db = getDb();
-  const row = db
-    .prepare("SELECT * FROM products WHERE id = ? OR slug = ? LIMIT 1")
-    .get(idOrSlug, idOrSlug);
+export async function getProductByIdOrSlug(idOrSlug: string): Promise<Product | null> {
+  const db = await getDb();
+  const res = await db.execute({
+    sql: "SELECT * FROM products WHERE id = ? OR slug = ? LIMIT 1",
+    args: [idOrSlug, idOrSlug],
+  });
+  const row = res.rows[0];
   return row ? mapProduct(row) : null;
 }
 
-export function createProduct(product: Product): Product {
-  const db = getDb();
-  db.prepare(`
-    INSERT INTO products (
-      id, slug, name, short_tagline, category, category_label, price, compare_at_price,
-      size, sizes_json, stock, featured, skin_types_json, key_actives_json,
-      ingredients, how_to_use, description, images_json, rating, review_count, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    product.id,
-    product.slug,
-    product.name,
-    product.shortTagline,
-    product.category,
-    product.categoryLabel,
-    product.price,
-    product.compareAtPrice ?? null,
-    product.size,
-    JSON.stringify(product.sizes),
-    product.stock,
-    product.featured ? 1 : 0,
-    JSON.stringify(product.skinTypes),
-    JSON.stringify(product.keyActives),
-    product.ingredients,
-    product.howToUse,
-    product.description,
-    JSON.stringify(product.images),
-    product.rating,
-    product.reviewCount,
-    product.createdAt
-  );
+export async function createProduct(product: Product): Promise<Product> {
+  const db = await getDb();
+  await db.execute({
+    sql: `
+      INSERT INTO products (
+        id, slug, name, short_tagline, category, category_label, price, compare_at_price,
+        size, sizes_json, stock, featured, skin_types_json, key_actives_json,
+        ingredients, how_to_use, description, images_json, rating, review_count, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `,
+    args: [
+      product.id,
+      product.slug,
+      product.name,
+      product.shortTagline,
+      product.category,
+      product.categoryLabel,
+      product.price,
+      product.compareAtPrice ?? null,
+      product.size,
+      JSON.stringify(product.sizes),
+      product.stock,
+      product.featured ? 1 : 0,
+      JSON.stringify(product.skinTypes),
+      JSON.stringify(product.keyActives),
+      product.ingredients,
+      product.howToUse,
+      product.description,
+      JSON.stringify(product.images),
+      product.rating,
+      product.reviewCount,
+      product.createdAt,
+    ],
+  });
   return product;
 }
 
-export function updateProduct(product: Product): Product {
-  const db = getDb();
-  db.prepare(`
-    UPDATE products SET
-      name = ?, short_tagline = ?, category = ?, category_label = ?, price = ?,
-      compare_at_price = ?, size = ?, sizes_json = ?, stock = ?, featured = ?,
-      description = ?, images_json = ?
-    WHERE id = ?
-  `).run(
-    product.name,
-    product.shortTagline,
-    product.category,
-    product.categoryLabel,
-    product.price,
-    product.compareAtPrice ?? null,
-    product.size,
-    JSON.stringify(product.sizes),
-    product.stock,
-    product.featured ? 1 : 0,
-    product.description,
-    JSON.stringify(product.images),
-    product.id
-  );
+export async function updateProduct(product: Product): Promise<Product> {
+  const db = await getDb();
+  await db.execute({
+    sql: `
+      UPDATE products SET
+        name = ?, short_tagline = ?, category = ?, category_label = ?, price = ?,
+        compare_at_price = ?, size = ?, sizes_json = ?, stock = ?, featured = ?,
+        description = ?, images_json = ?
+      WHERE id = ?
+    `,
+    args: [
+      product.name,
+      product.shortTagline,
+      product.category,
+      product.categoryLabel,
+      product.price,
+      product.compareAtPrice ?? null,
+      product.size,
+      JSON.stringify(product.sizes),
+      product.stock,
+      product.featured ? 1 : 0,
+      product.description,
+      JSON.stringify(product.images),
+      product.id,
+    ],
+  });
   return product;
 }
 
-export function deleteProduct(idOrSlug: string): boolean {
-  const db = getDb();
-  const res = db
-    .prepare("DELETE FROM products WHERE id = ? OR slug = ?")
-    .run(idOrSlug, idOrSlug);
-  return res.changes > 0;
+export async function deleteProduct(idOrSlug: string): Promise<boolean> {
+  const db = await getDb();
+  const res = await db.execute({
+    sql: "DELETE FROM products WHERE id = ? OR slug = ?",
+    args: [idOrSlug, idOrSlug],
+  });
+  return res.rowsAffected > 0;
 }
 
 // ---------- Reviews ----------
-export function listReviews(productId?: string): Review[] {
-  const db = getDb();
-  const rows = productId
-    ? db
-        .prepare("SELECT * FROM reviews WHERE product_id = ? ORDER BY created_at DESC")
-        .all(productId)
-    : db.prepare("SELECT * FROM reviews ORDER BY created_at DESC").all();
-  return rows.map(mapReview);
+export async function listReviews(productId?: string): Promise<Review[]> {
+  const db = await getDb();
+  const res = productId
+    ? await db.execute({
+        sql: "SELECT * FROM reviews WHERE product_id = ? ORDER BY created_at DESC",
+        args: [productId],
+      })
+    : await db.execute("SELECT * FROM reviews ORDER BY created_at DESC");
+  return res.rows.map(mapReview);
 }
 
-export function addReview(review: Review): { rating: number; reviewCount: number } {
-  const db = getDb();
-  db.exec("BEGIN TRANSACTION");
+export async function addReview(
+  review: Review
+): Promise<{ rating: number; reviewCount: number }> {
+  const db = await getDb();
+  const tx = await db.transaction("write");
   try {
-    db.prepare(`
-      INSERT INTO reviews (
-        id, product_id, author_name, skin_type, rating, title, comment, verified_purchase, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      review.id,
-      review.productId,
-      review.authorName,
-      review.skinType,
-      review.rating,
-      review.title,
-      review.comment,
-      review.verifiedPurchase ? 1 : 0,
-      review.createdAt
-    );
+    await tx.execute({
+      sql: `
+        INSERT INTO reviews (
+          id, product_id, author_name, skin_type, rating, title, comment, verified_purchase, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `,
+      args: [
+        review.id,
+        review.productId,
+        review.authorName,
+        review.skinType,
+        review.rating,
+        review.title,
+        review.comment,
+        review.verifiedPurchase ? 1 : 0,
+        review.createdAt,
+      ],
+    });
 
-    const stats = db
-      .prepare(
-        "SELECT AVG(rating) as avg_rating, COUNT(*) as count FROM reviews WHERE product_id = ?"
-      )
-      .get(review.productId);
-    const avg = Math.round(Number(stats?.avg_rating || 0) * 10) / 10;
-    const count = Number(stats?.count || 0);
-    db.prepare("UPDATE products SET rating = ?, review_count = ? WHERE id = ?").run(
-      avg,
-      count,
-      review.productId
-    );
-    db.exec("COMMIT");
+    const statsRes = await tx.execute({
+      sql: "SELECT AVG(rating) as avg_rating, COUNT(*) as count FROM reviews WHERE product_id = ?",
+      args: [review.productId],
+    });
+    const avg = Math.round(Number(statsRes.rows[0]?.avg_rating ?? 0) * 10) / 10;
+    const count = Number(statsRes.rows[0]?.count ?? 0);
+
+    await tx.execute({
+      sql: "UPDATE products SET rating = ?, review_count = ? WHERE id = ?",
+      args: [avg, count, review.productId],
+    });
+
+    await tx.commit();
     return { rating: avg, reviewCount: count };
   } catch (err) {
-    db.exec("ROLLBACK");
+    await tx.rollback();
     throw err;
   }
 }
 
 // ---------- Coupons ----------
-export function listCoupons(): Coupon[] {
-  const db = getDb();
-  return db
-    .prepare("SELECT * FROM coupons ORDER BY created_at DESC")
-    .all()
-    .map(mapCoupon);
+export async function listCoupons(): Promise<Coupon[]> {
+  const db = await getDb();
+  const res = await db.execute("SELECT * FROM coupons ORDER BY created_at DESC");
+  return res.rows.map(mapCoupon);
 }
 
-export function getCouponByCode(code: string): Coupon | null {
-  const db = getDb();
-  const row = db
-    .prepare("SELECT * FROM coupons WHERE UPPER(code) = UPPER(?) LIMIT 1")
-    .get(code.trim());
+export async function getCouponByCode(code: string): Promise<Coupon | null> {
+  const db = await getDb();
+  const res = await db.execute({
+    sql: "SELECT * FROM coupons WHERE UPPER(code) = UPPER(?) LIMIT 1",
+    args: [code.trim()],
+  });
+  const row = res.rows[0];
   return row ? mapCoupon(row) : null;
 }
 
-export function createCoupon(coupon: Coupon): Coupon {
-  const db = getDb();
-  db.prepare(`
-    INSERT INTO coupons (id, code, type, value, min_subtotal, description, active, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    coupon.id,
-    coupon.code.toUpperCase(),
-    coupon.type,
-    coupon.value,
-    coupon.minSubtotal,
-    coupon.description,
-    coupon.active ? 1 : 0,
-    coupon.createdAt
-  );
+export async function createCoupon(coupon: Coupon): Promise<Coupon> {
+  const db = await getDb();
+  await db.execute({
+    sql: `
+      INSERT INTO coupons (id, code, type, value, min_subtotal, description, active, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `,
+    args: [
+      coupon.id,
+      coupon.code.toUpperCase(),
+      coupon.type,
+      coupon.value,
+      coupon.minSubtotal,
+      coupon.description,
+      coupon.active ? 1 : 0,
+      coupon.createdAt,
+    ],
+  });
   return coupon;
 }
 
-export function setCouponActive(id: string, active: boolean): Coupon | null {
-  const db = getDb();
-  const res = db
-    .prepare("UPDATE coupons SET active = ? WHERE id = ?")
-    .run(active ? 1 : 0, id);
-  if (res.changes === 0) return null;
-  const row = db.prepare("SELECT * FROM coupons WHERE id = ?").get(id);
+export async function setCouponActive(id: string, active: boolean): Promise<Coupon | null> {
+  const db = await getDb();
+  const res = await db.execute({
+    sql: "UPDATE coupons SET active = ? WHERE id = ?",
+    args: [active ? 1 : 0, id],
+  });
+  if (res.rowsAffected === 0) return null;
+  const rowRes = await db.execute({
+    sql: "SELECT * FROM coupons WHERE id = ?",
+    args: [id],
+  });
+  const row = rowRes.rows[0];
   return row ? mapCoupon(row) : null;
 }
 
-export function deleteCoupon(id: string): boolean {
-  const db = getDb();
-  return db.prepare("DELETE FROM coupons WHERE id = ?").run(id).changes > 0;
+export async function deleteCoupon(id: string): Promise<boolean> {
+  const db = await getDb();
+  const res = await db.execute({
+    sql: "DELETE FROM coupons WHERE id = ?",
+    args: [id],
+  });
+  return res.rowsAffected > 0;
 }
 
 // ---------- Users ----------
-export function getUserById(id: string): User | null {
-  const db = getDb();
-  const row = db.prepare("SELECT * FROM users WHERE id = ? LIMIT 1").get(id);
+export async function getUserById(id: string): Promise<User | null> {
+  const db = await getDb();
+  const res = await db.execute({
+    sql: "SELECT * FROM users WHERE id = ? LIMIT 1",
+    args: [id],
+  });
+  const row = res.rows[0];
   return row ? mapUser(row) : null;
 }
 
-export function getUserByEmail(email: string): User | null {
-  const db = getDb();
-  const row = db
-    .prepare("SELECT * FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1")
-    .get(email.trim());
+export async function getUserByEmail(email: string): Promise<User | null> {
+  const db = await getDb();
+  const res = await db.execute({
+    sql: "SELECT * FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1",
+    args: [email.trim()],
+  });
+  const row = res.rows[0];
   return row ? mapUser(row) : null;
 }
 
-export function createUser(user: User): User {
-  const db = getDb();
-  db.prepare(`
-    INSERT INTO users (
-      id, name, email, password_hash, role, phone, saved_address_json, wishlist_json, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    user.id,
-    user.name,
-    user.email.toLowerCase(),
-    user.passwordHash,
-    user.role,
-    user.phone ?? null,
-    user.savedAddress ? JSON.stringify(user.savedAddress) : null,
-    JSON.stringify(user.wishlist),
-    user.createdAt
-  );
+export async function createUser(user: User): Promise<User> {
+  const db = await getDb();
+  await db.execute({
+    sql: `
+      INSERT INTO users (
+        id, name, email, password_hash, role, phone, saved_address_json, wishlist_json, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `,
+    args: [
+      user.id,
+      user.name,
+      user.email.toLowerCase(),
+      user.passwordHash,
+      user.role,
+      user.phone ?? null,
+      user.savedAddress ? JSON.stringify(user.savedAddress) : null,
+      JSON.stringify(user.wishlist),
+      user.createdAt,
+    ],
+  });
   return user;
 }
 
-export function updateUser(user: User): User {
-  const db = getDb();
-  db.prepare(`
-    UPDATE users SET name = ?, phone = ?, saved_address_json = ?, wishlist_json = ?
-    WHERE id = ?
-  `).run(
-    user.name,
-    user.phone ?? null,
-    user.savedAddress ? JSON.stringify(user.savedAddress) : null,
-    JSON.stringify(user.wishlist),
-    user.id
-  );
+export async function updateUser(user: User): Promise<User> {
+  const db = await getDb();
+  await db.execute({
+    sql: `
+      UPDATE users SET name = ?, phone = ?, saved_address_json = ?, wishlist_json = ?
+      WHERE id = ?
+    `,
+    args: [
+      user.name,
+      user.phone ?? null,
+      user.savedAddress ? JSON.stringify(user.savedAddress) : null,
+      JSON.stringify(user.wishlist),
+      user.id,
+    ],
+  });
   return user;
 }
 
 // ---------- Orders ----------
-export function listOrders(userId?: string): Order[] {
-  const db = getDb();
-  const rows = userId
-    ? db
-        .prepare("SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC")
-        .all(userId)
-    : db.prepare("SELECT * FROM orders ORDER BY created_at DESC").all();
-  return rows.map(mapOrder);
+export async function listOrders(userId?: string): Promise<Order[]> {
+  const db = await getDb();
+  const res = userId
+    ? await db.execute({
+        sql: "SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC",
+        args: [userId],
+      })
+    : await db.execute("SELECT * FROM orders ORDER BY created_at DESC");
+  return res.rows.map(mapOrder);
 }
 
-export function getOrderByIdOrNumber(idOrNum: string): Order | null {
-  const db = getDb();
-  const row = db
-    .prepare(
-      "SELECT * FROM orders WHERE id = ? OR LOWER(order_number) = LOWER(?) LIMIT 1"
-    )
-    .get(idOrNum, idOrNum);
+export async function getOrderByIdOrNumber(idOrNum: string): Promise<Order | null> {
+  const db = await getDb();
+  const res = await db.execute({
+    sql: "SELECT * FROM orders WHERE id = ? OR LOWER(order_number) = LOWER(?) LIMIT 1",
+    args: [idOrNum, idOrNum],
+  });
+  const row = res.rows[0];
   return row ? mapOrder(row) : null;
 }
 
-export function createOrderAtomic(
+export async function createOrderAtomic(
   order: Order,
   stockDecrements: { productId: string; quantity: number }[]
-): Order {
-  const db = getDb();
-  db.exec("BEGIN TRANSACTION");
+): Promise<Order> {
+  const db = await getDb();
+  const tx = await db.transaction("write");
   try {
     for (const dec of stockDecrements) {
-      const res = db
-        .prepare(
-          "UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?"
-        )
-        .run(dec.quantity, dec.productId, dec.quantity);
-      if (res.changes === 0) {
+      const res = await tx.execute({
+        sql: "UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?",
+        args: [dec.quantity, dec.productId, dec.quantity],
+      });
+      if (res.rowsAffected === 0) {
         throw new Error(`Insufficient stock for product ${dec.productId}`);
       }
     }
 
-    db.prepare(`
-      INSERT INTO orders (
-        id, order_number, user_id, items_json, address_json, delivery_method, payment_method,
-        payment_status, payment_reference, razorpay_order_id, razorpay_payment_id, coupon_code,
-        subtotal, discount, shipping, tax, total, status, email_html, email_status, email_provider_id, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      order.id,
-      order.orderNumber,
-      order.userId,
-      JSON.stringify(order.items),
-      JSON.stringify(order.address),
-      order.deliveryMethod,
-      order.paymentMethod,
-      order.paymentStatus,
-      order.paymentReference,
-      order.razorpayOrderId ?? null,
-      order.razorpayPaymentId ?? null,
-      order.couponCode,
-      order.subtotal,
-      order.discount,
-      order.shipping,
-      order.tax,
-      order.total,
-      order.status,
-      order.emailHtml,
-      order.emailStatus,
-      order.emailProviderId ?? null,
-      order.createdAt
-    );
+    await tx.execute({
+      sql: `
+        INSERT INTO orders (
+          id, order_number, user_id, items_json, address_json, delivery_method, payment_method,
+          payment_status, payment_reference, razorpay_order_id, razorpay_payment_id, coupon_code,
+          subtotal, discount, shipping, tax, total, status, email_html, email_status, email_provider_id, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `,
+      args: [
+        order.id,
+        order.orderNumber,
+        order.userId,
+        JSON.stringify(order.items),
+        JSON.stringify(order.address),
+        order.deliveryMethod,
+        order.paymentMethod,
+        order.paymentStatus,
+        order.paymentReference,
+        order.razorpayOrderId ?? null,
+        order.razorpayPaymentId ?? null,
+        order.couponCode,
+        order.subtotal,
+        order.discount,
+        order.shipping,
+        order.tax,
+        order.total,
+        order.status,
+        order.emailHtml,
+        order.emailStatus,
+        order.emailProviderId ?? null,
+        order.createdAt,
+      ],
+    });
 
     if (order.userId) {
-      const user = getUserById(order.userId);
-      if (user) {
+      const userRes = await tx.execute({
+        sql: "SELECT id FROM users WHERE id = ? LIMIT 1",
+        args: [order.userId],
+      });
+      if (userRes.rows[0]) {
         const saved = {
           line1: order.address.line1,
           line2: order.address.line2,
@@ -1088,59 +1184,69 @@ export function createOrderAtomic(
           postalCode: order.address.postalCode,
           country: order.address.country,
         };
-        db.prepare(
-          "UPDATE users SET phone = COALESCE(NULLIF(phone, ''), ?), saved_address_json = ? WHERE id = ?"
-        ).run(order.address.phone, JSON.stringify(saved), user.id);
+        await tx.execute({
+          sql: "UPDATE users SET phone = COALESCE(NULLIF(phone, ''), ?), saved_address_json = ? WHERE id = ?",
+          args: [order.address.phone, JSON.stringify(saved), order.userId],
+        });
       }
     }
 
-    db.exec("COMMIT");
+    await tx.commit();
     return order;
   } catch (err) {
-    db.exec("ROLLBACK");
+    await tx.rollback();
     throw err;
   }
 }
 
-export function updateOrderStatus(idOrNum: string, status: OrderStatus): Order | null {
-  const db = getDb();
-  const res = db
-    .prepare("UPDATE orders SET status = ? WHERE id = ? OR LOWER(order_number) = LOWER(?)")
-    .run(status, idOrNum, idOrNum);
-  if (res.changes === 0) return null;
+export async function updateOrderStatus(
+  idOrNum: string,
+  status: OrderStatus
+): Promise<Order | null> {
+  const db = await getDb();
+  const res = await db.execute({
+    sql: "UPDATE orders SET status = ? WHERE id = ? OR LOWER(order_number) = LOWER(?)",
+    args: [status, idOrNum, idOrNum],
+  });
+  if (res.rowsAffected === 0) return null;
   return getOrderByIdOrNumber(idOrNum);
 }
 
-export function markOrderPaidByRazorpayOrder(
+export async function markOrderPaidByRazorpayOrder(
   razorpayOrderId: string,
   razorpayPaymentId: string
-): Order | null {
-  const db = getDb();
-  const res = db
-    .prepare(
-      "UPDATE orders SET payment_status = 'paid', razorpay_payment_id = ?, payment_reference = ? WHERE razorpay_order_id = ?"
-    )
-    .run(razorpayPaymentId, razorpayPaymentId, razorpayOrderId);
-  if (res.changes === 0) return null;
-  const row = db
-    .prepare("SELECT * FROM orders WHERE razorpay_order_id = ? LIMIT 1")
-    .get(razorpayOrderId);
+): Promise<Order | null> {
+  const db = await getDb();
+  const res = await db.execute({
+    sql: "UPDATE orders SET payment_status = 'paid', razorpay_payment_id = ?, payment_reference = ? WHERE razorpay_order_id = ?",
+    args: [razorpayPaymentId, razorpayPaymentId, razorpayOrderId],
+  });
+  if (res.rowsAffected === 0) return null;
+  const rowRes = await db.execute({
+    sql: "SELECT * FROM orders WHERE razorpay_order_id = ? LIMIT 1",
+    args: [razorpayOrderId],
+  });
+  const row = rowRes.rows[0];
   return row ? mapOrder(row) : null;
 }
 
-export function updateOrderEmailMeta(
+export async function updateOrderEmailMeta(
   orderId: string,
   emailStatus: EmailStatus,
   providerId: string | null
-): void {
-  const db = getDb();
-  db.prepare(
-    "UPDATE orders SET email_status = ?, email_provider_id = ? WHERE id = ?"
-  ).run(emailStatus, providerId, orderId);
+): Promise<void> {
+  const db = await getDb();
+  await db.execute({
+    sql: "UPDATE orders SET email_status = ?, email_provider_id = ? WHERE id = ?",
+    args: [emailStatus, providerId, orderId],
+  });
 }
 
-export function userHasPurchasedProduct(userId: string, productId: string): boolean {
-  const orders = listOrders(userId);
+export async function userHasPurchasedProduct(
+  userId: string,
+  productId: string
+): Promise<boolean> {
+  const orders = await listOrders(userId);
   return orders.some((o) =>
     o.items.some((item: OrderItem) => item.productId === productId)
   );

@@ -18,10 +18,10 @@ import { CountUp } from "@/components/motion/CountUp";
 
 export const dynamic = "force-dynamic";
 
-export default function HomePage() {
-  const allProducts = listProducts();
+export default async function HomePage() {
+  const allProducts = await listProducts();
   const darkGallery = allProducts.filter((p) => !p.featured).slice(0, 4);
-  const topReviews = listReviews().slice(0, 3);
+  const topReviews = (await listReviews()).slice(0, 3);
 
   return (
     <div className="bg-bg">

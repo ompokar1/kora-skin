@@ -5,7 +5,7 @@ import { getUserById, updateUser } from "@/lib/db";
 export async function GET() {
   const session = await getSession();
   if (!session) return NextResponse.json({ user: null });
-  const user = getUserById(session.userId);
+  const user = await getUserById(session.userId);
   return NextResponse.json({ user: user ? toPublicUser(user) : null });
 }
 
@@ -14,7 +14,7 @@ export async function PATCH(req: NextRequest) {
   if (!session) {
     return NextResponse.json({ error: "Not signed in." }, { status: 401 });
   }
-  const user = getUserById(session.userId);
+  const user = await getUserById(session.userId);
   if (!user) {
     return NextResponse.json({ error: "User not found." }, { status: 404 });
   }
@@ -31,6 +31,6 @@ export async function PATCH(req: NextRequest) {
       country: String(body.savedAddress.country || "India").trim(),
     };
   }
-  updateUser(user);
+  await updateUser(user);
   return NextResponse.json({ user: toPublicUser(user) });
 }

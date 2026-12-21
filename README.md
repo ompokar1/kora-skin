@@ -1,6 +1,6 @@
 # Kora Skin
 
-A full-stack botanical skincare storefront built with **Next.js App Router**, **Tailwind CSS v4**, **SQLite (`node:sqlite`)**, **Lenis**, custom **WebGL `<GradientWaves>` shaders**, **Razorpay** test-mode checkout, and **Resend** email confirmations.
+A full-stack botanical skincare storefront built with **Next.js App Router**, **Tailwind CSS v4**, **Turso / libSQL (`@libsql/client`)**, **Lenis**, custom **WebGL `<GradientWaves>` shaders**, **Razorpay** test-mode checkout, and **Resend** email confirmations.
 
 ## Features
 

@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
       const paymentId = event.payload?.payment?.entity?.id;
       const razorpayOrderId = event.payload?.payment?.entity?.order_id;
       if (paymentId && razorpayOrderId) {
-        markOrderPaidByRazorpayOrder(razorpayOrderId, paymentId);
+        await markOrderPaidByRazorpayOrder(razorpayOrderId, paymentId);
       }
     }
 

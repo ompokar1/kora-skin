@@ -57,7 +57,7 @@ export function Footer() {
           <div>
             <h3 className="text-sm font-medium text-ink">Demo store notes</h3>
             <p className="mt-3 text-sm leading-relaxed text-ink-muted">
-              Backed by SQLite (<code className="text-xs text-ink">node:sqlite</code>), with
+              Backed by libSQL / Turso (<code className="text-xs text-ink">@libsql/client</code>), with
               optional Razorpay &amp; Resend keys via{" "}
               <code className="text-xs text-ink">.env.local</code>. Try codes{" "}
               <span className="font-medium text-ink">KORA10</span>,{" "}

@@ -5,7 +5,7 @@ import { getUserById, updateUser } from "@/lib/db";
 export async function GET() {
   const session = await getSession();
   if (!session) return NextResponse.json({ wishlist: [] });
-  const user = getUserById(session.userId);
+  const user = await getUserById(session.userId);
   return NextResponse.json({ wishlist: user?.wishlist || [] });
 }
 
@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   if (!productId) {
     return NextResponse.json({ error: "Product ID required." }, { status: 400 });
   }
-  const user = getUserById(session.userId);
+  const user = await getUserById(session.userId);
   if (!user) {
     return NextResponse.json({ error: "User not found." }, { status: 404 });
   }
@@ -27,6 +27,6 @@ export async function POST(req: NextRequest) {
   user.wishlist = exists
     ? user.wishlist.filter((id) => id !== productId)
     : [...user.wishlist, productId];
-  updateUser(user);
+  await updateUser(user);
   return NextResponse.json({ wishlist: user.wishlist, saved: !exists });
 }

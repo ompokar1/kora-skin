@@ -16,7 +16,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const order = getOrderByIdOrNumber(id);
+  const order = await getOrderByIdOrNumber(id);
   if (!order) {
     return NextResponse.json({ error: "Order not found." }, { status: 404 });
   }
@@ -37,7 +37,7 @@ export async function PATCH(
   if (!ALLOWED_STATUSES.includes(status)) {
     return NextResponse.json({ error: "Invalid order status." }, { status: 400 });
   }
-  const order = updateOrderStatus(id, status);
+  const order = await updateOrderStatus(id, status);
   if (!order) {
     return NextResponse.json({ error: "Order not found." }, { status: 404 });
   }

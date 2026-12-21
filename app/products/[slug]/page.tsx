@@ -10,11 +10,11 @@ export default async function ProductDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const product = getProductByIdOrSlug(slug);
+  const product = await getProductByIdOrSlug(slug);
   if (!product) notFound();
 
-  const reviews = listReviews(product.id);
-  const relatedProducts = listProducts()
+  const reviews = await listReviews(product.id);
+  const relatedProducts = (await listProducts())
     .filter((p) => p.id !== product.id)
     .slice(0, 4);
 

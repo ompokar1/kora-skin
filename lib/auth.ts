@@ -1,10 +1,19 @@
 import crypto from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { PublicUser, User } from "./types";
 
 const SESSION_COOKIE = "kora_session";
-const SECRET =
-  process.env.SESSION_SECRET || "kora-skin-local-dev-secret-change-in-production";
+
+function getSecret(): string {
+  const secret = process.env.SESSION_SECRET?.trim();
+  if (secret) return secret;
+  if (process.env.VERCEL) {
+    throw new Error(
+      "SESSION_SECRET is missing. Set a long random string in Vercel Environment Variables."
+    );
+  }
+  return "kora-skin-local-dev-secret-change-in-production";
+}
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString("hex");
@@ -22,7 +31,10 @@ export function verifyPassword(password: string, stored: string): boolean {
 }
 
 function sign(payload: string): string {
-  return crypto.createHmac("sha256", SECRET).update(payload).digest("base64url");
+  return crypto
+    .createHmac("sha256", getSecret())
+    .update(payload)
+    .digest("base64url");
 }
 
 export function createSessionToken(user: Pick<User, "id" | "role">): string {
@@ -64,9 +76,13 @@ export async function getSession() {
 
 export async function setSessionCookie(user: Pick<User, "id" | "role">) {
   const jar = await cookies();
+  const hdrs = await headers();
+  const isHttps =
+    hdrs.get("x-forwarded-proto") === "https" || Boolean(process.env.VERCEL);
   const token = createSessionToken(user);
   jar.set(SESSION_COOKIE, token, {
     httpOnly: true,
+    secure: isHttps,
     sameSite: "lax",
     path: "/",
     maxAge: 60 * 60 * 24 * 7,

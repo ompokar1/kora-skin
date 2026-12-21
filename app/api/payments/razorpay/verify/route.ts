@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
   const verifiedItems: OrderItem[] = [];
   let subtotal = 0;
   for (const item of rawItems) {
-    const product = getProductByIdOrSlug(String(item.productId || ""));
+    const product = await getProductByIdOrSlug(String(item.productId || ""));
     if (!product) {
       return NextResponse.json({ error: "Product not found." }, { status: 400 });
     }
@@ -83,14 +83,14 @@ export async function POST(req: NextRequest) {
   }
 
   const couponCode = body.couponCode ? String(body.couponCode).trim().toUpperCase() : "";
-  const coupon = couponCode ? getCouponByCode(couponCode) : null;
+  const coupon = couponCode ? await getCouponByCode(couponCode) : null;
   const deliveryMethod = body.deliveryMethod === "express" ? "express" : "standard";
   const breakdown = calculateTotals({ subtotal, deliveryMethod, coupon });
 
   const session = await getSession();
   const baseOrder: Omit<Order, "emailHtml" | "emailStatus" | "emailProviderId"> = {
     id: makeId("ord"),
-    orderNumber: generateOrderNumber(),
+    orderNumber: await generateOrderNumber(),
     userId: session?.userId || null,
     items: verifiedItems,
     address: addr,
@@ -119,7 +119,7 @@ export async function POST(req: NextRequest) {
   };
 
   try {
-    createOrderAtomic(
+    await createOrderAtomic(
       order,
       verifiedItems.map((i) => ({ productId: i.productId, quantity: i.quantity }))
     );
@@ -137,7 +137,7 @@ export async function POST(req: NextRequest) {
   });
   order.emailStatus = emailResult.status;
   order.emailProviderId = emailResult.providerId;
-  updateOrderEmailMeta(order.id, emailResult.status, emailResult.providerId);
+  await updateOrderEmailMeta(order.id, emailResult.status, emailResult.providerId);
 
   return NextResponse.json({ order }, { status: 201 });
 }

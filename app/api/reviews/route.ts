@@ -11,7 +11,7 @@ import {
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const productId = searchParams.get("productId") || undefined;
-  return NextResponse.json({ reviews: listReviews(productId) });
+  return NextResponse.json({ reviews: await listReviews(productId) });
 }
 
 export async function POST(req: NextRequest) {
@@ -30,14 +30,14 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const product = getProductByIdOrSlug(productId);
+  const product = await getProductByIdOrSlug(productId);
   if (!product) {
     return NextResponse.json({ error: "Product not found." }, { status: 404 });
   }
 
   const session = await getSession();
   const verifiedPurchase = Boolean(
-    session && userHasPurchasedProduct(session.userId, product.id)
+    session && (await userHasPurchasedProduct(session.userId, product.id))
   );
 
   const review = {
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
     createdAt: new Date().toISOString(),
   };
 
-  const stats = addReview(review);
+  const stats = await addReview(review);
   return NextResponse.json(
     { review, rating: stats.rating, reviewCount: stats.reviewCount },
     { status: 201 }

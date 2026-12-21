@@ -23,11 +23,11 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const product = getProductByIdOrSlug(id);
+  const product = await getProductByIdOrSlug(id);
   if (!product) {
     return NextResponse.json({ error: "Product not found." }, { status: 404 });
   }
-  return NextResponse.json({ product, reviews: listReviews(product.id) });
+  return NextResponse.json({ product, reviews: await listReviews(product.id) });
 }
 
 export async function PATCH(
@@ -39,7 +39,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Admin access required." }, { status: 403 });
   }
   const { id } = await context.params;
-  const existing = getProductByIdOrSlug(id);
+  const existing = await getProductByIdOrSlug(id);
   if (!existing) {
     return NextResponse.json({ error: "Product not found." }, { status: 404 });
   }
@@ -48,7 +48,7 @@ export async function PATCH(
   const nextPrice =
     body.price !== undefined ? Math.max(1, Math.round(Number(body.price))) : existing.price;
 
-  const updated = updateProduct({
+  const updated = await updateProduct({
     ...existing,
     name: body.name !== undefined ? String(body.name).trim() : existing.name,
     shortTagline:
@@ -90,7 +90,7 @@ export async function DELETE(
     return NextResponse.json({ error: "Admin access required." }, { status: 403 });
   }
   const { id } = await context.params;
-  if (!deleteProduct(id)) {
+  if (!(await deleteProduct(id))) {
     return NextResponse.json({ error: "Product not found." }, { status: 404 });
   }
   return NextResponse.json({ ok: true });

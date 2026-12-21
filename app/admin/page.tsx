@@ -396,7 +396,7 @@ export default function AdminPage() {
           <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface/60 px-5 py-3 text-xs text-ink-muted">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-sage" />
-              Database: <strong className="text-ink">SQLite (node:sqlite)</strong>
+              Database: <strong className="text-ink">libSQL / Turso</strong>
             </span>
             <span className="text-border">·</span>
             <span className="inline-flex items-center gap-1.5">

@@ -7,7 +7,7 @@ export async function GET() {
   if (!session || session.role !== "admin") {
     return NextResponse.json({ error: "Admin access required." }, { status: 403 });
   }
-  return NextResponse.json({ coupons: listCoupons() });
+  return NextResponse.json({ coupons: await listCoupons() });
 }
 
 export async function POST(req: NextRequest) {
@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
   if (!code || code.length < 3) {
     return NextResponse.json({ error: "Code must be at least 3 characters." }, { status: 400 });
   }
-  if (getCouponByCode(code)) {
+  if (await getCouponByCode(code)) {
     return NextResponse.json({ error: "That code already exists." }, { status: 409 });
   }
 
@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
       ? `₹${value} off${minSubtotal > 0 ? ` orders ₹${minSubtotal}+` : ""}`
       : "Free standard shipping");
 
-  const coupon = createCoupon({
+  const coupon = await createCoupon({
     id: makeId("cpn"),
     code,
     type,

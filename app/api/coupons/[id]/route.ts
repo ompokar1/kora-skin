@@ -12,7 +12,7 @@ export async function PATCH(
   }
   const { id } = await context.params;
   const body = await req.json();
-  const coupon = setCouponActive(id, Boolean(body.active));
+  const coupon = await setCouponActive(id, Boolean(body.active));
   if (!coupon) {
     return NextResponse.json({ error: "Coupon not found." }, { status: 404 });
   }
@@ -28,6 +28,6 @@ export async function DELETE(
     return NextResponse.json({ error: "Admin access required." }, { status: 403 });
   }
   const { id } = await context.params;
-  deleteCoupon(id);
+  await deleteCoupon(id);
   return NextResponse.json({ ok: true });
 }

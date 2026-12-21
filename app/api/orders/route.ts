@@ -20,7 +20,7 @@ export async function GET() {
     return NextResponse.json({ error: "Sign in to view orders." }, { status: 401 });
   }
   const orders =
-    session.role === "admin" ? listOrders() : listOrders(session.userId);
+    session.role === "admin" ? await listOrders() : await listOrders(session.userId);
   return NextResponse.json({ orders });
 }
 
@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
   let subtotal = 0;
 
   for (const item of rawItems) {
-    const product = getProductByIdOrSlug(String(item.productId || ""));
+    const product = await getProductByIdOrSlug(String(item.productId || ""));
     if (!product) {
       return NextResponse.json(
         { error: "One of the items in your bag is no longer available." },
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
   }
 
   const couponCodeRaw = body.couponCode ? String(body.couponCode).trim().toUpperCase() : "";
-  const coupon = couponCodeRaw ? getCouponByCode(couponCodeRaw) : null;
+  const coupon = couponCodeRaw ? await getCouponByCode(couponCodeRaw) : null;
   const deliveryMethod = body.deliveryMethod === "express" ? "express" : "standard";
   const paymentMethod: PaymentMethod =
     body.paymentMethod === "card" || body.paymentMethod === "cod"
@@ -113,7 +113,7 @@ export async function POST(req: NextRequest) {
 
   const baseOrder: Omit<Order, "emailHtml" | "emailStatus" | "emailProviderId"> = {
     id: makeId("ord"),
-    orderNumber: generateOrderNumber(),
+    orderNumber: await generateOrderNumber(),
     userId: session?.userId || null,
     items: verifiedItems,
     address: addr,
@@ -142,7 +142,7 @@ export async function POST(req: NextRequest) {
   };
 
   try {
-    createOrderAtomic(
+    await createOrderAtomic(
       order,
       verifiedItems.map((i) => ({ productId: i.productId, quantity: i.quantity }))
     );
@@ -160,7 +160,7 @@ export async function POST(req: NextRequest) {
   });
   order.emailStatus = emailResult.status;
   order.emailProviderId = emailResult.providerId;
-  updateOrderEmailMeta(order.id, emailResult.status, emailResult.providerId);
+  await updateOrderEmailMeta(order.id, emailResult.status, emailResult.providerId);
 
   return NextResponse.json({ order }, { status: 201 });
 }

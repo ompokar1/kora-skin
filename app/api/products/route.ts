@@ -21,7 +21,7 @@ const CATEGORY_LABELS: Record<CategorySlug, string> = {
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const items = listProducts({
+  const items = await listProducts({
     q: (searchParams.get("q") || "").trim(),
     category: (searchParams.get("category") || "all").toLowerCase(),
     sort: searchParams.get("sort") || "featured",
@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
   const baseSlug = slugify(name);
   let slug = baseSlug;
   let n = 2;
-  while (getProductByIdOrSlug(slug)) {
+  while (await getProductByIdOrSlug(slug)) {
     slug = `${baseSlug}-${n++}`;
   }
 
@@ -102,6 +102,6 @@ export async function POST(req: NextRequest) {
     createdAt: new Date().toISOString(),
   };
 
-  createProduct(product);
+  await createProduct(product);
   return NextResponse.json({ product }, { status: 201 });
 }

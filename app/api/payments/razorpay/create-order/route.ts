@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
 
   let subtotal = 0;
   for (const item of rawItems) {
-    const product = getProductByIdOrSlug(String(item.productId || ""));
+    const product = await getProductByIdOrSlug(String(item.productId || ""));
     if (!product) {
       return NextResponse.json(
         { error: "One of the items in your bag is no longer available." },
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
   }
 
   const couponCode = body.couponCode ? String(body.couponCode).trim().toUpperCase() : "";
-  const coupon = couponCode ? getCouponByCode(couponCode) : null;
+  const coupon = couponCode ? await getCouponByCode(couponCode) : null;
   const deliveryMethod = body.deliveryMethod === "express" ? "express" : "standard";
   const totals = calculateTotals({ subtotal, deliveryMethod, coupon });
 
@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const receipt = generateOrderNumber();
+    const receipt = await generateOrderNumber();
     const razorpayOrder = await createRazorpayOrder({
       amountInINR: totals.total,
       receipt,
