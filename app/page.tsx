@@ -16,12 +16,15 @@ import { EditorialMarquee } from "@/components/motion/EditorialMarquee";
 import { SpotlightCard } from "@/components/motion/SpotlightCard";
 import { CountUp } from "@/components/motion/CountUp";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default async function HomePage() {
-  const allProducts = await listProducts();
+  const [allProducts, allReviews] = await Promise.all([
+    listProducts(),
+    listReviews(),
+  ]);
   const darkGallery = allProducts.filter((p) => !p.featured).slice(0, 4);
-  const topReviews = (await listReviews()).slice(0, 3);
+  const topReviews = allReviews.slice(0, 3);
 
   return (
     <div className="bg-bg">

@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import {
@@ -53,6 +54,8 @@ export async function POST(req: NextRequest) {
   };
 
   const stats = await addReview(review);
+  revalidatePath("/");
+  revalidatePath(`/products/${product.slug}`);
   return NextResponse.json(
     { review, rating: stats.rating, reviewCount: stats.reviewCount },
     { status: 201 }

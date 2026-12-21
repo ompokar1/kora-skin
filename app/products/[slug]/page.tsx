@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { getProductByIdOrSlug, listProducts, listReviews } from "@/lib/db";
 import { ProductDetailClient } from "@/components/product/ProductDetailClient";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default async function ProductDetailPage({
   params,
@@ -13,8 +13,11 @@ export default async function ProductDetailPage({
   const product = await getProductByIdOrSlug(slug);
   if (!product) notFound();
 
-  const reviews = await listReviews(product.id);
-  const relatedProducts = (await listProducts())
+  const [reviews, allProducts] = await Promise.all([
+    listReviews(product.id),
+    listProducts(),
+  ]);
+  const relatedProducts = allProducts
     .filter((p) => p.id !== product.id)
     .slice(0, 4);
 

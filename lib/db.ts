@@ -644,8 +644,18 @@ export async function getDb(): Promise<Client> {
 
     if (!isRemoteTurso()) {
       await db.execute("PRAGMA journal_mode = WAL;");
+      await db.execute("PRAGMA foreign_keys = ON;");
     }
-    await db.execute("PRAGMA foreign_keys = ON;");
+
+    // Fast path: if already initialized & seeded, skip DDL round-trip completely
+    try {
+      const quickCheck = await db.execute("SELECT COUNT(*) as count FROM products");
+      if (Number(quickCheck.rows[0]?.count ?? 0) > 0) {
+        return db;
+      }
+    } catch {
+      // Table doesn't exist yet — fall through to schema creation & seed
+    }
 
     await db.executeMultiple(`
       CREATE TABLE IF NOT EXISTS products (

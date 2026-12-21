@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import {
@@ -78,6 +79,8 @@ export async function PATCH(
         : existing.images,
   });
 
+  revalidatePath("/");
+  revalidatePath(`/products/${updated.slug}`);
   return NextResponse.json({ product: updated });
 }
 
@@ -93,5 +96,7 @@ export async function DELETE(
   if (!(await deleteProduct(id))) {
     return NextResponse.json({ error: "Product not found." }, { status: 404 });
   }
+  revalidatePath("/");
+  revalidatePath("/products/[slug]", "page");
   return NextResponse.json({ ok: true });
 }
