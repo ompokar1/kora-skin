@@ -478,31 +478,53 @@ export default function CheckoutPage() {
               Payment method
             </h2>
             <p className="mt-1 text-xs text-ink-muted">
-              Simulated for learning—no real payment gateway key is required.
+              {razorpayEnabled
+                ? "Secured by Razorpay. Choose UPI, card, netbanking, or wallet in the checkout popup."
+                : "Simulated for learning—no real payment gateway key is required."}
             </p>
             <div className="mt-4 space-y-2.5">
-              {[
-                {
-                  id: "upi" as const,
-                  label: "UPI / Razorpay (Test)",
-                  note: "GPay, PhonePe, Paytm, or any UPI ID",
-                  icon: Smartphone,
-                },
-                {
-                  id: "card" as const,
-                  label: "Credit / Debit card (Test)",
-                  note: "Visa, Mastercard, RuPay",
-                  icon: CreditCard,
-                },
-                {
-                  id: "cod" as const,
-                  label: "Cash on Delivery",
-                  note: "Pay when your parcel arrives",
-                  icon: Truck,
-                },
-              ].map((m) => {
+              {(razorpayEnabled
+                ? [
+                    {
+                      id: "upi" as const,
+                      label: "Pay online (Razorpay)",
+                      note: "UPI, Credit / Debit card, Netbanking, Wallets",
+                      icon: CreditCard,
+                    },
+                    {
+                      id: "cod" as const,
+                      label: "Cash on Delivery",
+                      note: "Pay when your parcel arrives",
+                      icon: Truck,
+                    },
+                  ]
+                : [
+                    {
+                      id: "upi" as const,
+                      label: "UPI (Demo)",
+                      note: "GPay, PhonePe, Paytm, or any UPI ID",
+                      icon: Smartphone,
+                    },
+                    {
+                      id: "card" as const,
+                      label: "Credit / Debit card (Demo)",
+                      note: "Visa, Mastercard, RuPay",
+                      icon: CreditCard,
+                    },
+                    {
+                      id: "cod" as const,
+                      label: "Cash on Delivery",
+                      note: "Pay when your parcel arrives",
+                      icon: Truck,
+                    },
+                  ]
+              ).map((m) => {
                 const Icon = m.icon;
-                const active = paymentMethod === m.id;
+                const active = razorpayEnabled
+                  ? m.id === "cod"
+                    ? paymentMethod === "cod"
+                    : paymentMethod !== "cod"
+                  : paymentMethod === m.id;
                 return (
                   <div
                     key={m.id}
@@ -526,7 +548,7 @@ export default function CheckoutPage() {
                         }`}
                       />
                     </button>
-                    {active && m.id === "upi" && (
+                    {!razorpayEnabled && active && m.id === "upi" && (
                       <div className="border-t border-border/70 px-4 py-3">
                         <label htmlFor="upi-id" className="block text-xs font-medium text-ink-muted">
                           UPI ID (simulated)
@@ -541,14 +563,9 @@ export default function CheckoutPage() {
                         />
                       </div>
                     )}
-                    {active && m.id === "card" && (
+                    {!razorpayEnabled && active && m.id === "card" && (
                       <div className="border-t border-border/70 px-4 py-3 text-xs text-ink-muted">
                         Using test card ending in <strong className="text-ink">4242</strong>.
-                        Real Stripe/Razorpay Checkout can be plugged in inside{" "}
-                        <code className="rounded bg-surface px-1 py-0.5 text-ink">
-                          app/api/orders/route.ts
-                        </code>
-                        .
                       </div>
                     )}
                   </div>
@@ -663,7 +680,11 @@ export default function CheckoutPage() {
               disabled={submitting}
               className="btn-press mt-6 flex h-12 w-full items-center justify-center rounded-full bg-ink text-[15px] font-medium text-white hover:bg-[#2a2a28] disabled:opacity-60"
             >
-              {submitting ? "Placing order…" : `Place order · ${formatINR(totals.total)}`}
+              {submitting
+                ? "Processing…"
+                : razorpayEnabled && paymentMethod !== "cod"
+                ? `Pay ${formatINR(totals.total)} with Razorpay`
+                : `Place order · ${formatINR(totals.total)}`}
             </button>
           </div>
         </aside>
