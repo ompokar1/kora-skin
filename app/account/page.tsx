@@ -256,37 +256,39 @@ function AccountContent() {
                   : "Create account"}
               </button>
 
-              <div className="border-t border-border pt-4 text-xs text-ink-muted">
-                <p className="font-medium text-ink">Demo credentials</p>
-                <p className="mt-1">
-                  Customer:{" "}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode("login");
-                      setEmail("ananya@koraskin.in");
-                      setPassword("kora1234");
-                    }}
-                    className="underline underline-offset-2 hover:text-ink"
-                  >
-                    ananya@koraskin.in / kora1234
-                  </button>
-                </p>
-                <p className="mt-0.5">
-                  Admin:{" "}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode("login");
-                      setEmail("admin@koraskin.in");
-                      setPassword("admin1234");
-                    }}
-                    className="underline underline-offset-2 hover:text-ink"
-                  >
-                    admin@koraskin.in / admin1234
-                  </button>
-                </p>
-              </div>
+              {process.env.NEXT_PUBLIC_SHOW_DEMO_HINTS === "true" && (
+                <div className="border-t border-border pt-4 text-xs text-ink-muted">
+                  <p className="font-medium text-ink">Demo credentials</p>
+                  <p className="mt-1">
+                    Customer:{" "}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode("login");
+                        setEmail("ananya@koraskin.in");
+                        setPassword("kora1234");
+                      }}
+                      className="underline underline-offset-2 hover:text-ink"
+                    >
+                      ananya@koraskin.in / kora1234
+                    </button>
+                  </p>
+                  <p className="mt-0.5">
+                    Admin:{" "}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode("login");
+                        setEmail("admin@koraskin.in");
+                        setPassword("admin1234");
+                      }}
+                      className="underline underline-offset-2 hover:text-ink"
+                    >
+                      admin@koraskin.in / admin1234
+                    </button>
+                  </p>
+                </div>
+              )}
             </form>
           </div>
 

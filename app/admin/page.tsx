@@ -24,7 +24,8 @@ export default function AdminPage() {
   const [tab, setTab] = useState<"overview" | "products" | "orders" | "coupons">("overview");
 
   // Admin login state
-  const [email, setEmail] = useState("admin@koraskin.in");
+  const showDemoHints = process.env.NEXT_PUBLIC_SHOW_DEMO_HINTS === "true";
+  const [email, setEmail] = useState(showDemoHints ? "admin@koraskin.in" : "");
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
 
@@ -300,19 +301,21 @@ export default function AdminPage() {
           >
             Sign in to admin
           </button>
-          <p className="border-t border-border pt-3 text-xs text-ink-muted">
-            Demo admin:{" "}
-            <button
-              type="button"
-              onClick={() => {
-                setEmail("admin@koraskin.in");
-                setPassword("admin1234");
-              }}
-              className="font-medium text-ink underline underline-offset-2"
-            >
-              admin@koraskin.in / admin1234
-            </button>
-          </p>
+          {showDemoHints && (
+            <p className="border-t border-border pt-3 text-xs text-ink-muted">
+              Demo admin:{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setEmail("admin@koraskin.in");
+                  setPassword("admin1234");
+                }}
+                className="font-medium text-ink underline underline-offset-2"
+              >
+                admin@koraskin.in / admin1234
+              </button>
+            </p>
+          )}
         </form>
       </div>
     );

@@ -55,13 +55,12 @@ export function Footer() {
           </div>
 
           <div>
-            <h3 className="text-sm font-medium text-ink">Demo store notes</h3>
+            <h3 className="text-sm font-medium text-ink">Shipping &amp; care</h3>
             <p className="mt-3 text-sm leading-relaxed text-ink-muted">
-              Backed by libSQL / Turso (<code className="text-xs text-ink">@libsql/client</code>), with
-              optional Razorpay &amp; Resend keys via{" "}
-              <code className="text-xs text-ink">.env.local</code>. Try codes{" "}
-              <span className="font-medium text-ink">KORA10</span>,{" "}
-              <span className="font-medium text-ink">GLOW250</span>, or{" "}
+              Free standard shipping across India on orders over ₹1,499, with a
+              30-day calm-skin return window. Use code{" "}
+              <span className="font-medium text-ink">KORA10</span> for 10% off
+              orders ₹999+ or{" "}
               <span className="font-medium text-ink">FREESHIP</span> at checkout.
             </p>
           </div>
