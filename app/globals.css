@@ -1,0 +1,285 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #faf8f4;
+  --surface: #f4f1ec;
+  --surface-strong: #ece7de;
+  --white: #ffffff;
+  --border: #e6e1d9;
+  --ink: #141413;
+  --ink-muted: #5c5850;
+  --ink-subtle: #78736a;
+  --sage: #3f5445;
+  --sage-soft: #eef2ee;
+  --danger: #9e3226;
+  --danger-soft: #fdf2f0;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-strong: var(--surface-strong);
+  --color-border: var(--border);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-subtle: var(--ink-subtle);
+  --color-sage: var(--sage);
+  --color-sage-soft: var(--sage-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display-serif: var(--font-cormorant), "Playfair Display", Georgia, serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  color-scheme: light;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(20, 20, 19, 0.08);
+}
+
+h1,
+h2 {
+  text-wrap: balance;
+}
+
+/* Crisp pressable controls following emil-design-eng */
+.btn-press {
+  transition: transform 140ms var(--ease-out), background-color 180ms ease,
+    border-color 180ms ease, color 180ms ease, opacity 180ms ease;
+}
+.btn-press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.card-image-zoom {
+  transition: transform 420ms var(--ease-out);
+}
+.group:hover .card-image-zoom {
+  transform: scale(1.03);
+}
+
+/* Drawer & toast keyframes */
+@keyframes drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes toast-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-drawer-in {
+  animation: drawer-in 320ms var(--ease-drawer) both;
+}
+
+.animate-fade-in {
+  animation: fade-in 220ms var(--ease-out) both;
+}
+
+.animate-toast-up {
+  animation: toast-up 220ms var(--ease-out) both;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Consistent vertically centered select controls across Windows/Chrome */
+@layer base {
+  select {
+    appearance: none;
+    -webkit-appearance: none;
+    background-color: var(--bg);
+    color: var(--ink);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235c5850' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 14px 14px;
+    padding-right: 2.25rem;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+}
+
+/* ---------- Luxury motion & cursor choreography ---------- */
+@keyframes hero-photo-enter {
+  from {
+    transform: scale(1.1);
+    opacity: 0.92;
+  }
+  to {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes soft-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes image-fade {
+  from {
+    opacity: 0.3;
+    transform: scale(1.04);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes heart-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.24);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes marquee-scroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.marquee-track {
+  animation: marquee-scroll 34s linear infinite;
+  will-change: transform;
+}
+
+.hero-photo-enter {
+  animation: hero-photo-enter 1100ms var(--ease-out) both;
+}
+
+.hero-line-1 {
+  animation: soft-rise 720ms var(--ease-out) 60ms both;
+}
+
+.hero-line-2 {
+  animation: soft-rise 720ms var(--ease-out) 160ms both;
+}
+
+.hero-line-3 {
+  animation: soft-rise 720ms var(--ease-out) 260ms both;
+}
+
+.animate-soft-rise {
+  animation: soft-rise 420ms var(--ease-out) both;
+}
+
+.animate-image-fade {
+  animation: image-fade 420ms var(--ease-out) both;
+}
+
+.animate-heart-pop {
+  animation: heart-pop 300ms var(--ease-out);
+}
+
+.reveal-block {
+  opacity: 0;
+  transform: translate3d(0, 20px, 0);
+  transition: opacity 620ms var(--ease-out), transform 620ms var(--ease-out);
+}
+
+.reveal-block.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Cursor halo (fine pointer desktop only) */
+.cursor-halo {
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(20, 20, 19, 0.28);
+  background-color: transparent;
+  backdrop-filter: blur(0px);
+  transition: width 260ms var(--ease-out), height 260ms var(--ease-out),
+    background-color 260ms var(--ease-out), border-color 260ms var(--ease-out),
+    opacity 220ms ease, backdrop-filter 260ms ease;
+  will-change: transform, width, height;
+}
+
+.cursor-halo[data-mode="link"] {
+  width: 40px;
+  height: 40px;
+  border-color: rgba(63, 84, 69, 0.45);
+  background-color: rgba(63, 84, 69, 0.06);
+}
+
+.cursor-halo[data-pressed="true"] {
+  transform: translate(-50%, -50%) scale(0.88);
+}
+
+@media (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .cursor-halo {
+    display: none !important;
+  }
+  .reveal-block {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
