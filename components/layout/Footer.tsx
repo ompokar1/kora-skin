@@ -48,9 +48,6 @@ export function Footer() {
               <li>
                 <Link href="/cart" className="hover:text-ink">Shopping bag</Link>
               </li>
-              <li>
-                <Link href="/admin" className="hover:text-ink">Admin panel</Link>
-              </li>
             </ul>
           </div>
 

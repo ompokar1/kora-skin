@@ -11,7 +11,6 @@ const NAV_LINKS = [
   { href: "/shop?category=serums", label: "Serums" },
   { href: "/shop?category=moisturizers", label: "Moisturizers" },
   { href: "/shop?category=sun-care", label: "Sun care" },
-  { href: "/admin", label: "Admin" },
 ];
 
 export function Header() {
