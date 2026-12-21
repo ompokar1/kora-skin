@@ -99,3 +99,20 @@ export function toPublicUser(user: User): PublicUser {
   const { passwordHash, ...rest } = user;
   return rest;
 }
+
+export function createOrderViewToken(orderId: string, orderNumber: string): string {
+  return sign(`order:${orderId}:${orderNumber.toUpperCase()}`);
+}
+
+export function verifyOrderViewToken(
+  token: string | null | undefined,
+  orderId: string,
+  orderNumber: string
+): boolean {
+  if (!token) return false;
+  const expected = createOrderViewToken(orderId, orderNumber);
+  const a = Buffer.from(token);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}

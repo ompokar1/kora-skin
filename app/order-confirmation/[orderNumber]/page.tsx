@@ -1,25 +1,35 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useParams, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check, Mail, X } from "lucide-react";
 import { formatDate, formatINR } from "@/lib/format";
 import type { Order } from "@/lib/types";
 
-export default function OrderConfirmationPage() {
+function OrderConfirmationContent() {
   const params = useParams<{ orderNumber: string }>();
+  const searchParams = useSearchParams();
+  const token = searchParams.get("token");
   const [order, setOrder] = useState<Order | null>(null);
+  const [forbidden, setForbidden] = useState(false);
   const [loading, setLoading] = useState(true);
   const [emailOpen, setEmailOpen] = useState(false);
 
   useEffect(() => {
-    fetch(`/api/orders/${params.orderNumber}`, { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
+    const query = token ? `?token=${encodeURIComponent(token)}` : "";
+    fetch(`/api/orders/${params.orderNumber}${query}`, { cache: "no-store" })
+      .then((res) => {
+        if (res.status === 403) {
+          setForbidden(true);
+          return null;
+        }
+        return res.ok ? res.json() : null;
+      })
       .then((data) => setOrder(data?.order || null))
       .finally(() => setLoading(false));
-  }, [params.orderNumber]);
+  }, [params.orderNumber, token]);
 
   useEffect(() => {
     if (!emailOpen) return;
@@ -41,16 +51,34 @@ export default function OrderConfirmationPage() {
   if (!order) {
     return (
       <div className="mx-auto max-w-2xl px-5 py-24 text-center sm:px-8">
-        <h1 className="text-2xl font-medium text-ink">Order not found</h1>
+        <h1 className="text-2xl font-medium text-ink">
+          {forbidden ? "Sign in to view this order" : "Order not found"}
+        </h1>
         <p className="mt-2 text-sm text-ink-muted">
-          We couldn&apos;t find order {params.orderNumber}.
+          {forbidden
+            ? `Order ${params.orderNumber} is private. Sign in with the account that placed it or open it from your confirmation link.`
+            : `We couldn't find order ${params.orderNumber}.`}
         </p>
-        <Link
-          href="/shop"
-          className="btn-press mt-6 inline-flex h-11 items-center rounded-full bg-ink px-6 text-sm font-medium text-white"
-        >
-          Back to shop
-        </Link>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          {forbidden && (
+            <Link
+              href="/account"
+              className="btn-press inline-flex h-11 items-center rounded-full bg-ink px-6 text-sm font-medium text-white"
+            >
+              Sign in
+            </Link>
+          )}
+          <Link
+            href="/shop"
+            className={`btn-press inline-flex h-11 items-center rounded-full px-6 text-sm font-medium ${
+              forbidden
+                ? "border border-border bg-white text-ink hover:border-ink"
+                : "bg-ink text-white"
+            }`}
+          >
+            Back to shop
+          </Link>
+        </div>
       </div>
     );
   }
@@ -233,5 +261,19 @@ export default function OrderConfirmationPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function OrderConfirmationPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-3xl px-5 py-20 sm:px-8">
+          <div className="h-48 animate-pulse rounded-3xl bg-surface" />
+        </div>
+      }
+    >
+      <OrderConfirmationContent />
+    </Suspense>
   );
 }

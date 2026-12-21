@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { createOrderViewToken, getSession } from "@/lib/auth";
 import {
   createOrderAtomic,
   generateOrderNumber,
@@ -162,5 +162,6 @@ export async function POST(req: NextRequest) {
   order.emailProviderId = emailResult.providerId;
   await updateOrderEmailMeta(order.id, emailResult.status, emailResult.providerId);
 
-  return NextResponse.json({ order }, { status: 201 });
+  const viewToken = createOrderViewToken(order.id, order.orderNumber);
+  return NextResponse.json({ order, viewToken }, { status: 201 });
 }

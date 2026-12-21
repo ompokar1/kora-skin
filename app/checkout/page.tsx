@@ -216,7 +216,12 @@ export default function CheckoutPage() {
                   }
                   clearCart();
                   showToast(`Order ${verifyData.order.orderNumber} paid`, "sage");
-                  router.push(`/order-confirmation/${verifyData.order.orderNumber}`);
+                  const tokenQuery = verifyData.viewToken
+                    ? `?token=${encodeURIComponent(verifyData.viewToken)}`
+                    : "";
+                  router.push(
+                    `/order-confirmation/${verifyData.order.orderNumber}${tokenQuery}`
+                  );
                   resolve();
                 } catch (err) {
                   reject(err);
@@ -244,7 +249,10 @@ export default function CheckoutPage() {
       }
       clearCart();
       showToast(`Order ${data.order.orderNumber} placed`, "sage");
-      router.push(`/order-confirmation/${data.order.orderNumber}`);
+      const tokenQuery = data.viewToken
+        ? `?token=${encodeURIComponent(data.viewToken)}`
+        : "";
+      router.push(`/order-confirmation/${data.order.orderNumber}${tokenQuery}`);
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : "Network error. Please try again."
