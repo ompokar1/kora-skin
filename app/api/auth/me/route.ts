@@ -3,10 +3,17 @@ import { getSession, toPublicUser } from "@/lib/auth";
 import { getUserById, updateUser } from "@/lib/db";
 
 export async function GET() {
+  const googleEnabled = Boolean(
+    process.env.GOOGLE_CLIENT_ID?.trim() &&
+      process.env.GOOGLE_CLIENT_SECRET?.trim()
+  );
   const session = await getSession();
-  if (!session) return NextResponse.json({ user: null });
+  if (!session) return NextResponse.json({ user: null, googleEnabled });
   const user = await getUserById(session.userId);
-  return NextResponse.json({ user: user ? toPublicUser(user) : null });
+  return NextResponse.json({
+    user: user ? toPublicUser(user) : null,
+    googleEnabled,
+  });
 }
 
 export async function PATCH(req: NextRequest) {
