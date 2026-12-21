@@ -64,8 +64,12 @@ export function Footer() {
         </div>
 
         <div className="mt-12 flex flex-col gap-3 border-t border-border pt-6 text-xs text-ink-subtle sm:flex-row sm:items-center sm:justify-between">
-          <p>© 2026 Kora Skin. Built with Next.js App Router &amp; Tailwind CSS.</p>
-          <p>Prices in INR (₹), inclusive of GST.</p>
+          <p>© 2026 Kora Skin. Formulated in Bengaluru.</p>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link href="/privacy" className="hover:text-ink">Privacy</Link>
+            <Link href="/terms" className="hover:text-ink">Terms</Link>
+            <span>Prices in INR (₹), inclusive of GST.</span>
+          </div>
         </div>
       </div>
     </footer>
