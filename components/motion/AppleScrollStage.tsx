@@ -471,7 +471,19 @@ export function AppleScrollStage({
       if (!drewFrames) {
         renderParticles(p);
       }
-      if (canvas && canvas.style.transform !== "none") {
+      // Pure GPU-composited 3D mouse tilt + parallax on the oversized (scale 1.09) canvas
+      // Zero canvas redraws, zero edge seams, true 60fps response!
+      if (drewFrames && canvas) {
+        if (reduceMotion) {
+          canvas.style.transform = "scale(1.02)";
+        } else {
+          const tx = curMx * -2.0; // stays well inside the 4.5% overscan bleed
+          const ty = curMy * -1.5 + Math.sin(time * 1.2) * 0.4;
+          const ry = curMx * 5.5;
+          const rx = -curMy * 4.0;
+          canvas.style.transform = `perspective(1200px) translate3d(${tx.toFixed(2)}%, ${ty.toFixed(2)}%, 0) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) scale(1.09)`;
+        }
+      } else if (canvas && canvas.style.transform !== "none") {
         canvas.style.transform = "none";
       }
 
@@ -668,7 +680,7 @@ export function AppleScrollStage({
         <canvas
           ref={canvasRef}
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 h-full w-full ${
+          className={`pointer-events-none absolute inset-0 h-full w-full will-change-transform ${
             frameSequenceActive ? "z-[2]" : "z-[5]"
           }`}
         />
