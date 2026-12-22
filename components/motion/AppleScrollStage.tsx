@@ -212,6 +212,7 @@ export function AppleScrollStage({
   const progressBarRef = useRef<HTMLDivElement>(null);
 
   const loadedFramesRef = useRef<HTMLImageElement[]>([]);
+  const framesCacheRef = useRef<Record<string, HTMLImageElement[]>>({});
   const lastDrawnFrameRef = useRef<HTMLImageElement | null>(null);
   const particlesRef = useRef<Particle[]>(createParticles(64));
 
@@ -237,13 +238,27 @@ export function AppleScrollStage({
     setSelectedSizeIdx(0);
   }
 
-  // Progressive loader for WebP/JPG frame sequences (zero 404s on non-video variants)
+  // Progressive loader for WebP/JPG frame sequences — cached per variant for zero-flash switching
   useEffect(() => {
     let cancelled = false;
-    loadedFramesRef.current = [];
     lastDrawnFrameRef.current = null;
+
+    if (!enableFrameSequence || !variant.hasFrames) {
+      loadedFramesRef.current = [];
+      setFrameSequenceActive(false);
+      return;
+    }
+
+    // Instant zero-flash restore if this variant's frames were already loaded
+    const cached = framesCacheRef.current[variant.frameDir];
+    if (cached && cached.length > 1) {
+      loadedFramesRef.current = cached;
+      setFrameSequenceActive(true);
+      return;
+    }
+
+    loadedFramesRef.current = [];
     setFrameSequenceActive(false);
-    if (!enableFrameSequence || !variant.hasFrames) return;
 
     fetch(`/frames/${variant.frameDir}/manifest.json`)
       .then((res) => (res.ok ? res.json() : null))
@@ -262,6 +277,7 @@ export function AppleScrollStage({
           const pad = manifest.pad ?? 3;
           const ext = manifest.ext ?? "webp";
           const imgs: HTMLImageElement[] = new Array(count);
+          framesCacheRef.current[variant.frameDir] = imgs;
           let activated = false;
 
           const loadFrame = (idx: number) => {
@@ -495,7 +511,7 @@ export function AppleScrollStage({
         const bobY = reduceMotion ? 0 : Math.sin(time * 1.25) * (isFullBleed ? 4 : 6);
 
         const nextTransform = `translate3d(${(xShift + curMx * (isFullBleed ? -1.4 : -2.0)).toFixed(2)}vw, ${(bobY + curMy * -10).toFixed(1)}px, 0) perspective(1100px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) rotateZ(${rotZ.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
-        const nextOpacity = drewFrames ? "0" : "1";
+        const nextOpacity = drewFrames || (enableFrameSequence && variantRef.current.hasFrames) ? "0" : "1";
         productLayerRef.current.style.opacity = nextOpacity;
         productLayerRef.current.style.transform = nextTransform;
         if (productFgRef.current) {
@@ -573,7 +589,7 @@ export function AppleScrollStage({
             ref={productLayerRef}
             className="relative h-full w-full transition-opacity duration-500 will-change-transform"
           >
-            {variant.fullBleedImage && (
+            {variant.fullBleedImage && !(enableFrameSequence && variant.hasFrames) && (
               <div
                 className="relative h-full w-full"
                 style={{
@@ -602,7 +618,9 @@ export function AppleScrollStage({
           ref={wordmarkRef}
           aria-hidden="true"
           className={`pointer-events-none absolute inset-x-0 top-[14%] z-[3] select-none whitespace-nowrap text-center font-bold italic leading-[0.95] tracking-[-0.025em] text-ink/[0.22] transition-opacity duration-300 will-change-transform md:top-[12%] ${
-            frameSequenceActive ? "invisible" : "visible"
+            frameSequenceActive || (enableFrameSequence && variant.hasFrames)
+              ? "invisible"
+              : "visible"
           }`}
           style={{
             fontFamily: "var(--font-cormorant), Georgia, serif",
@@ -618,7 +636,7 @@ export function AppleScrollStage({
             ref={productFgRef}
             className="relative h-full w-full transition-opacity duration-500 will-change-transform"
           >
-            {variant.fullBleedImage && variant.cutoutMask && (
+            {variant.fullBleedImage && variant.cutoutMask && !(enableFrameSequence && variant.hasFrames) && (
               <div
                 className="relative h-full w-full"
                 style={{
