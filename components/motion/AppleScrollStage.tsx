@@ -23,6 +23,7 @@ interface VariantTheme {
   glowA: string;
   glowB: string;
   accent: string;
+  scrimRGB?: string; // matches video backdrop edge for seamless left headline readability
   particleRGB: [string, string, string];
   heroLine: string;
   heroSub: string;
@@ -50,6 +51,7 @@ const VARIANTS: VariantTheme[] = [
     glowA: "rgba(218, 160, 78, 0.36)",
     glowB: "rgba(255, 244, 218, 0.65)",
     accent: "#7D4E1D",
+    scrimRGB: "242,228,203",
     particleRGB: ["204, 134, 42", "235, 186, 102", "255, 232, 184"],
     heroLine: "Light, bottled fresh.",
     heroSub: "Scroll to explore our four signature formulas—built for humid weather and calm skin.",
@@ -67,6 +69,7 @@ const VARIANTS: VariantTheme[] = [
     label: "Ceramide Ivory",
     slug: "ceramide-barrier-cream",
     frameDir: "ceramide-ivory",
+    hasFrames: true,
     fullBleedImage: "/images/hero-ceramide-3d.jpg",
     cutoutMask: "/images/hero-ceramide-mask.png?v=2",
     wordmark: "Ceramides",
@@ -76,6 +79,7 @@ const VARIANTS: VariantTheme[] = [
     glowA: "rgba(182, 166, 142, 0.32)",
     glowB: "rgba(255, 255, 255, 0.72)",
     accent: "#5A4F40",
+    scrimRGB: "238,233,221",
     particleRGB: ["176, 162, 142", "218, 208, 194", "255, 252, 246"],
     heroLine: "Calm for your barrier.",
     heroSub: "Five skin-identical ceramides whipped with plant squalane for steady, breathable moisture.",
@@ -93,6 +97,7 @@ const VARIANTS: VariantTheme[] = [
     label: "Mineral Sage",
     slug: "mineral-shield-spf50",
     frameDir: "mineral-sage",
+    hasFrames: true,
     fullBleedImage: "/images/hero-mineral-3d.jpg",
     cutoutMask: "/images/hero-mineral-mask.png?v=2",
     wordmark: "Mineral Spf",
@@ -102,6 +107,7 @@ const VARIANTS: VariantTheme[] = [
     glowA: "rgba(104, 138, 112, 0.28)",
     glowB: "rgba(245, 251, 244, 0.75)",
     accent: "#364C3B",
+    scrimRGB: "221,231,220",
     particleRGB: ["92, 128, 100", "158, 186, 164", "232, 244, 234"],
     heroLine: "Invisible zinc defense.",
     heroSub: "Broad-spectrum PA++++ sun care tuned across Indian skin tones for a calm, zero-sting finish.",
@@ -119,6 +125,7 @@ const VARIANTS: VariantTheme[] = [
     label: "Kaolin Blush",
     slug: "pink-kaolin-reset-mask",
     frameDir: "kaolin-blush",
+    hasFrames: true,
     fullBleedImage: "/images/hero-kaolin-3d.jpg",
     cutoutMask: "/images/hero-kaolin-mask.png?v=2",
     wordmark: "Pink Kaolin",
@@ -128,6 +135,7 @@ const VARIANTS: VariantTheme[] = [
     glowA: "rgba(196, 136, 120, 0.30)",
     glowB: "rgba(255, 246, 242, 0.72)",
     accent: "#7A473B",
+    scrimRGB: "235,214,205",
     particleRGB: ["188, 126, 112", "224, 178, 168", "252, 235, 228"],
     heroLine: "Soft reset for pores.",
     heroSub: "Whipped mineral pink clay and gentle PHA that clears congestion without cracking tight.",
@@ -691,8 +699,7 @@ export function AppleScrollStage({
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-[6] opacity-0 transition-opacity duration-300"
           style={{
-            background:
-              "linear-gradient(to right, rgba(242,228,203,0.82) 0%, rgba(242,228,203,0.42) 26%, transparent 52%)",
+            background: `linear-gradient(to right, rgba(${variant.scrimRGB ?? "242,228,203"},0.82) 0%, rgba(${variant.scrimRGB ?? "242,228,203"},0.42) 26%, transparent 52%)`,
           }}
         />
 
