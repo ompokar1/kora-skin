@@ -447,15 +447,40 @@ export function AppleScrollStage({
 
       const drewFrames = renderFrameSequence(p);
 
-      // Fade left editorial legibility scrim smoothly as Chapter 0 scrolls out
+      // Fade left editorial legibility scrim only if canvas isn't shifted away from headline
       if (scrimRef.current) {
-        const scrimOp = drewFrames ? clamp(1 - p * 3.4, 0, 1) : 0;
+        const useScrim = drewFrames && !variantRef.current.frameBgImage;
+        const scrimOp = useScrim ? clamp(1 - p * 3.4, 0, 1) : 0;
         scrimRef.current.style.opacity = scrimOp.toFixed(3);
       }
 
       // Draw video frames if present, otherwise draw 3D vortex droplet canvas
       if (!drewFrames) {
         renderParticles(p);
+      }
+
+      // Smoothly glide the transparent RGBA video bottle opposite the active card
+      if (drewFrames && canvas) {
+        const isWide = vw >= 768;
+        let cxShift = 0;
+        if (isWide) {
+          if (p < 0.50) {
+            // Chapter 0 & 1: text/card is on the left -> keep bottle cleanly on the right
+            cxShift = 14;
+          } else if (p < 0.68) {
+            // Glide smoothly from right (+14vw) to left (-16vw)
+            const t = clamp((p - 0.50) / 0.18);
+            const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+            cxShift = 14 + -30 * eased;
+          } else {
+            // Chapter 2 & 3: card is on the right -> keep bottle completely clear on the left
+            cxShift = -16;
+          }
+        }
+        const bobY = reduceMotion ? 0 : Math.sin(time * 1.15) * 4;
+        canvas.style.transform = `translate3d(${cxShift.toFixed(2)}vw, ${bobY.toFixed(1)}px, 0)`;
+      } else if (canvas) {
+        canvas.style.transform = "none";
       }
 
         {/* Smoothly move the floating 3D vessel across chapters */}
@@ -661,7 +686,7 @@ export function AppleScrollStage({
         <canvas
           ref={canvasRef}
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 h-full w-full ${
+          className={`pointer-events-none absolute inset-0 h-full w-full will-change-transform ${
             frameSequenceActive && !variant.frameBgImage ? "z-[2]" : "z-[5]"
           }`}
         />
