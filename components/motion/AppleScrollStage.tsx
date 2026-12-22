@@ -15,7 +15,6 @@ interface VariantTheme {
   slug: string; // matches Product.slug
   frameDir: string; // optional public/frames/<frameDir>/manifest.json
   hasFrames?: boolean; // true only when frames exist in public/frames/<frameDir>/
-  frameBgImage?: string; // matching blank studio backdrop for transparent RGBA frames
   fullBleedImage?: string; // optional 16:9 3D campaign render
   cutoutMask?: string; // alpha mask so watermark sits physically BEHIND the 3D object
   wordmark: string;
@@ -42,7 +41,6 @@ const VARIANTS: VariantTheme[] = [
     slug: "c15-brightening-serum",
     frameDir: "c15-amber",
     hasFrames: true,
-    frameBgImage: "/images/hero-c15-bg.jpg",
     fullBleedImage: "/images/hero-c15-3d.jpg",
     cutoutMask: "/images/hero-c15-mask.png?v=2",
     wordmark: "Vitamin C",
@@ -214,6 +212,7 @@ export function AppleScrollStage({
   const progressBarRef = useRef<HTMLDivElement>(null);
 
   const loadedFramesRef = useRef<HTMLImageElement[]>([]);
+  const lastDrawnFrameRef = useRef<HTMLImageElement | null>(null);
   const particlesRef = useRef<Particle[]>(createParticles(64));
 
   const variant = useMemo(
@@ -242,6 +241,7 @@ export function AppleScrollStage({
   useEffect(() => {
     let cancelled = false;
     loadedFramesRef.current = [];
+    lastDrawnFrameRef.current = null;
     setFrameSequenceActive(false);
     if (!enableFrameSequence || !variant.hasFrames) return;
 
@@ -328,6 +328,7 @@ export function AppleScrollStage({
       canvas.width = Math.round(vw * dpr);
       canvas.height = Math.round(vh * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      lastDrawnFrameRef.current = null;
     };
     resize();
 
@@ -383,17 +384,14 @@ export function AppleScrollStage({
       }
       if (!img) return false;
 
-      ctx.clearRect(0, 0, vw, vh);
+      // Skip redundant canvas redraws when frame hasn't changed (keeps scroll 60fps smooth)
+      if (lastDrawnFrameRef.current === img) return true;
+      lastDrawnFrameRef.current = img;
+
       const scale = Math.max(vw / img.naturalWidth, vh / img.naturalHeight);
       const dw = img.naturalWidth * scale;
       const dh = img.naturalHeight * scale;
-      ctx.drawImage(
-        img,
-        (vw - dw) / 2 + curMx * -16,
-        (vh - dh) / 2 + curMy * -10,
-        dw,
-        dh
-      );
+      ctx.drawImage(img, (vw - dw) / 2, (vh - dh) / 2, dw, dh);
       return true;
     };
 
@@ -447,10 +445,9 @@ export function AppleScrollStage({
 
       const drewFrames = renderFrameSequence(p);
 
-      // Fade left editorial legibility scrim only if canvas isn't shifted away from headline
+      // Fade soft left editorial legibility scrim smoothly as Chapter 0 scrolls out
       if (scrimRef.current) {
-        const useScrim = drewFrames && !variantRef.current.frameBgImage;
-        const scrimOp = useScrim ? clamp(1 - p * 3.4, 0, 1) : 0;
+        const scrimOp = drewFrames ? clamp(1 - p * 3.4, 0, 1) : 0;
         scrimRef.current.style.opacity = scrimOp.toFixed(3);
       }
 
@@ -458,28 +455,7 @@ export function AppleScrollStage({
       if (!drewFrames) {
         renderParticles(p);
       }
-
-      // Smoothly glide the transparent RGBA video bottle opposite the active card
-      if (drewFrames && canvas) {
-        const isWide = vw >= 768;
-        let cxShift = 0;
-        if (isWide) {
-          if (p < 0.50) {
-            // Chapter 0 & 1: text/card is on the left -> keep bottle cleanly on the right
-            cxShift = 14;
-          } else if (p < 0.68) {
-            // Glide smoothly from right (+14vw) to left (-16vw)
-            const t = clamp((p - 0.50) / 0.18);
-            const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-            cxShift = 14 + -30 * eased;
-          } else {
-            // Chapter 2 & 3: card is on the right -> keep bottle completely clear on the left
-            cxShift = -16;
-          }
-        }
-        const bobY = reduceMotion ? 0 : Math.sin(time * 1.15) * 4;
-        canvas.style.transform = `translate3d(${cxShift.toFixed(2)}vw, ${bobY.toFixed(1)}px, 0)`;
-      } else if (canvas) {
+      if (canvas && canvas.style.transform !== "none") {
         canvas.style.transform = "none";
       }
 
@@ -591,21 +567,7 @@ export function AppleScrollStage({
           style={{ background: variant.glowB }}
         />
 
-        {/* LAYER 0 (z-0): Pixel-matched static studio plate behind wordmark & transparent video frames */}
-        {frameSequenceActive && variant.frameBgImage && (
-          <div className="pointer-events-none absolute inset-0 z-[1]">
-            <Image
-              src={variant.frameBgImage}
-              alt=""
-              fill
-              priority
-              sizes="100vw"
-              className="object-cover object-center"
-            />
-          </div>
-        )}
-
-        {/* LAYER 1 (z-1): Full-bleed 3D campaign backdrop (hidden automatically once RGBA frames play) */}
+        {/* LAYER 1 (z-1): Full-bleed 3D campaign backdrop (hidden automatically once video frames play) */}
         <div className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center overflow-hidden">
           <div
             ref={productLayerRef}
@@ -635,11 +597,13 @@ export function AppleScrollStage({
           </div>
         </div>
 
-        {/* LAYER 2 (z-3): Editorial high-contrast bold italic serif wordmark (Cormorant Garamond 700) */}
+        {/* LAYER 2 (z-3): Editorial serif wordmark (static 3D variants only — hidden over video so nothing clashes) */}
         <div
           ref={wordmarkRef}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-[14%] z-[3] select-none whitespace-nowrap text-center font-bold italic leading-[0.95] tracking-[-0.025em] text-ink/[0.22] will-change-transform md:top-[12%]"
+          className={`pointer-events-none absolute inset-x-0 top-[14%] z-[3] select-none whitespace-nowrap text-center font-bold italic leading-[0.95] tracking-[-0.025em] text-ink/[0.22] transition-opacity duration-300 will-change-transform md:top-[12%] ${
+            frameSequenceActive ? "invisible" : "visible"
+          }`}
           style={{
             fontFamily: "var(--font-cormorant), Georgia, serif",
             fontSize: "clamp(5.2rem, 16vw, 15.5rem)",
@@ -682,23 +646,23 @@ export function AppleScrollStage({
           </div>
         </div>
 
-        {/* LAYER 4 (z-5): Real-time 60fps <canvas> (transparent RGBA video frames sit IN FRONT of wordmark) */}
+        {/* LAYER 4: Real-time 60fps <canvas> (full-bleed video frames or floating droplet vortex) */}
         <canvas
           ref={canvasRef}
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 h-full w-full will-change-transform ${
-            frameSequenceActive && !variant.frameBgImage ? "z-[2]" : "z-[5]"
+          className={`pointer-events-none absolute inset-0 h-full w-full ${
+            frameSequenceActive ? "z-[2]" : "z-[5]"
           }`}
         />
 
-        {/* Soft left-side warm scrim for Chapter 0 headline readability */}
+        {/* Soft left-side warm scrim for Chapter 0 headline readability (no hard edge) */}
         <div
           ref={scrimRef}
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-[6] opacity-0 transition-opacity duration-300"
           style={{
             background:
-              "linear-gradient(to right, rgba(240,224,196,0.88) 0%, rgba(240,224,196,0.48) 24%, transparent 46%)",
+              "linear-gradient(to right, rgba(242,228,203,0.82) 0%, rgba(242,228,203,0.42) 26%, transparent 52%)",
           }}
         />
 
@@ -708,6 +672,12 @@ export function AppleScrollStage({
           className="absolute inset-0 z-10 mx-auto flex max-w-7xl flex-col justify-end px-4 pb-20 pt-8 sm:px-8 md:justify-center md:pb-24 will-change-transform"
         >
           <div className="max-w-md rounded-3xl border border-white/60 bg-white/70 p-5 backdrop-blur-md sm:p-6 md:max-w-[400px] lg:max-w-[460px] md:border-transparent md:bg-transparent md:p-0 md:backdrop-blur-none">
+            <p
+              className="mb-2 text-lg font-medium italic tracking-[-0.01em] text-ink/65"
+              style={{ fontFamily: "var(--font-cormorant), Georgia, serif" }}
+            >
+              {variant.wordmark}
+            </p>
             <h1 className="text-[clamp(2.3rem,5.2vw,4.35rem)] font-medium leading-[1.03] tracking-[-0.04em] text-ink">
               {variant.heroLine}
             </h1>
