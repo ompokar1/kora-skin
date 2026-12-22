@@ -29,7 +29,7 @@ export default async function HomePage() {
   return (
     <div className="bg-bg">
       {/* 1. Apple-style scroll-pinned 3D product stage */}
-      <AppleScrollStage products={allProducts} />
+      <AppleScrollStage products={allProducts} enableFrameSequence />
 
       {/* Whisper-quiet editorial marquee bridge */}
       <EditorialMarquee />

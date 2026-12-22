@@ -14,6 +14,7 @@ interface VariantTheme {
   label: string;
   slug: string; // matches Product.slug
   frameDir: string; // optional public/frames/<frameDir>/manifest.json
+  hasFrames?: boolean; // true only when frames exist in public/frames/<frameDir>/
   fullBleedImage?: string; // optional 16:9 3D campaign render
   cutoutMask?: string; // alpha mask so watermark sits physically BEHIND the 3D object
   wordmark: string;
@@ -39,6 +40,7 @@ const VARIANTS: VariantTheme[] = [
     label: "C15 Amber",
     slug: "c15-brightening-serum",
     frameDir: "c15-amber",
+    hasFrames: true,
     fullBleedImage: "/images/hero-c15-3d.jpg",
     cutoutMask: "/images/hero-c15-mask.png?v=2",
     wordmark: "Vitamin C",
@@ -202,6 +204,7 @@ export function AppleScrollStage({
   const productLayerRef = useRef<HTMLDivElement>(null);
   const productFgRef = useRef<HTMLDivElement>(null);
   const wordmarkRef = useRef<HTMLDivElement>(null);
+  const scrimRef = useRef<HTMLDivElement>(null);
   const ch0Ref = useRef<HTMLDivElement>(null);
   const ch1Ref = useRef<HTMLDivElement>(null);
   const ch2Ref = useRef<HTMLDivElement>(null);
@@ -233,43 +236,73 @@ export function AppleScrollStage({
     setSelectedSizeIdx(0);
   }
 
-  // Optional auto-detection of drop-in EZGif / Veo / Kling JPG frame sequences
+  // Progressive loader for WebP/JPG frame sequences (zero 404s on non-video variants)
   useEffect(() => {
     let cancelled = false;
     loadedFramesRef.current = [];
     setFrameSequenceActive(false);
-    if (!enableFrameSequence) return;
+    if (!enableFrameSequence || !variant.hasFrames) return;
 
-    fetch(`/frames/${variant.frameDir}/manifest.json`, { cache: "no-store" })
+    fetch(`/frames/${variant.frameDir}/manifest.json`)
       .then((res) => (res.ok ? res.json() : null))
-      .then((manifest: { count?: number; prefix?: string; pad?: number; ext?: string } | null) => {
-        if (cancelled || !manifest?.count || manifest.count < 2) return;
-        const count = Math.min(300, manifest.count);
-        const prefix = manifest.prefix ?? "frame-";
-        const pad = manifest.pad ?? 3;
-        const ext = manifest.ext ?? "jpg";
-        const imgs: HTMLImageElement[] = [];
-        let ready = 0;
-        for (let i = 1; i <= count; i++) {
-          const img = new window.Image();
-          const num = String(i).padStart(pad, "0");
-          img.src = `/frames/${variant.frameDir}/${prefix}${num}.${ext}`;
-          img.onload = () => {
-            ready++;
-            if (!cancelled && ready === 1) {
-              loadedFramesRef.current = imgs;
-              setFrameSequenceActive(true);
-            }
+      .then(
+        (
+          manifest: {
+            count?: number;
+            prefix?: string;
+            pad?: number;
+            ext?: string;
+          } | null
+        ) => {
+          if (cancelled || !manifest?.count || manifest.count < 2) return;
+          const count = Math.min(300, manifest.count);
+          const prefix = manifest.prefix ?? "frame-";
+          const pad = manifest.pad ?? 3;
+          const ext = manifest.ext ?? "webp";
+          const imgs: HTMLImageElement[] = new Array(count);
+          let activated = false;
+
+          const loadFrame = (idx: number) => {
+            if (cancelled || imgs[idx]) return;
+            const img = new window.Image();
+            img.decoding = "async";
+            const num = String(idx + 1).padStart(pad, "0");
+            img.src = `/frames/${variant.frameDir}/${prefix}${num}.${ext}`;
+            img.onload = () => {
+              if (cancelled) return;
+              if (!activated) {
+                activated = true;
+                loadedFramesRef.current = imgs;
+                setFrameSequenceActive(true);
+              }
+            };
+            imgs[idx] = img;
           };
-          imgs.push(img);
+
+          // Pass 1: load first frame + coarse keyframes immediately for instant scrubbing
+          loadFrame(0);
+          for (let i = 4; i < count; i += 4) {
+            loadFrame(i);
+          }
+          loadFrame(count - 1);
+
+          // Pass 2: fill in all intermediate frames smoothly after initial paint
+          const timer = window.setTimeout(() => {
+            if (cancelled) return;
+            for (let i = 0; i < count; i++) {
+              loadFrame(i);
+            }
+          }, 150);
+
+          return () => window.clearTimeout(timer);
         }
-      })
+      )
       .catch(() => {});
 
     return () => {
       cancelled = true;
     };
-  }, [variant.frameDir, enableFrameSequence]);
+  }, [variant.frameDir, variant.hasFrames, enableFrameSequence]);
 
   // Unified 60fps scroll + spring mouse animation loop (zero React re-renders per frame)
   useEffect(() => {
@@ -325,15 +358,40 @@ export function AppleScrollStage({
     const renderFrameSequence = (p: number) => {
       const frames = loadedFramesRef.current;
       if (frames.length === 0) return false;
-      const idx = Math.min(frames.length - 1, Math.max(0, Math.round(p * (frames.length - 1))));
-      const img = frames[idx];
-      if (!img || !img.complete || img.naturalWidth === 0) return false;
+      const target = Math.min(
+        frames.length - 1,
+        Math.max(0, Math.round(p * (frames.length - 1)))
+      );
+      // Nearest-loaded-frame fallback so rapid scrolling never flashes blank
+      let img: HTMLImageElement | undefined = frames[target];
+      if (!img || !img.complete || img.naturalWidth === 0) {
+        img = undefined;
+        for (let delta = 1; delta < frames.length; delta++) {
+          const left = frames[target - delta];
+          if (left && left.complete && left.naturalWidth > 0) {
+            img = left;
+            break;
+          }
+          const right = frames[target + delta];
+          if (right && right.complete && right.naturalWidth > 0) {
+            img = right;
+            break;
+          }
+        }
+      }
+      if (!img) return false;
 
       ctx.clearRect(0, 0, vw, vh);
       const scale = Math.max(vw / img.naturalWidth, vh / img.naturalHeight);
       const dw = img.naturalWidth * scale;
       const dh = img.naturalHeight * scale;
-      ctx.drawImage(img, (vw - dw) / 2, (vh - dh) / 2, dw, dh);
+      ctx.drawImage(
+        img,
+        (vw - dw) / 2 + curMx * -16,
+        (vh - dh) / 2 + curMy * -10,
+        dw,
+        dh
+      );
       return true;
     };
 
@@ -385,8 +443,15 @@ export function AppleScrollStage({
         progressBarRef.current.style.transform = `scaleX(${p.toFixed(4)})`;
       }
 
-      // Draw video frames if present, otherwise draw 3D vortex droplet canvas
       const drewFrames = renderFrameSequence(p);
+
+      // Fade left editorial legibility scrim smoothly as Chapter 0 scrolls out
+      if (scrimRef.current) {
+        const scrimOp = drewFrames ? clamp(1 - p * 3.4, 0, 1) : 0;
+        scrimRef.current.style.opacity = scrimOp.toFixed(3);
+      }
+
+      // Draw video frames if present, otherwise draw 3D vortex droplet canvas
       if (!drewFrames) {
         renderParticles(p);
       }
@@ -576,11 +641,24 @@ export function AppleScrollStage({
           </div>
         </div>
 
-        {/* LAYER 4 (z-5): Real-time 60fps <canvas> (particle vortex or dropped-in EZGif frames) */}
+        {/* LAYER 4 (z-5): Real-time 60fps <canvas> (particle vortex or dropped-in WebP frames) */}
         <canvas
           ref={canvasRef}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-[5] h-full w-full"
+          className={`pointer-events-none absolute inset-0 h-full w-full ${
+            frameSequenceActive ? "z-[2]" : "z-[5]"
+          }`}
+        />
+
+        {/* Soft left-side warm scrim for Chapter 0 headline readability over video frames */}
+        <div
+          ref={scrimRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[6] opacity-0 transition-opacity duration-300"
+          style={{
+            background:
+              "linear-gradient(to right, rgba(246,236,217,0.92) 0%, rgba(246,236,217,0.68) 26%, rgba(246,236,217,0.16) 44%, transparent 60%)",
+          }}
         />
 
         {/* CHAPTER 0: Clean left-aligned hero keeping the floating 3D bottle unobstructed */}
@@ -726,11 +804,6 @@ export function AppleScrollStage({
                   Details
                 </Link>
               </div>
-              {frameSequenceActive && (
-                <p className="mt-3 text-[11px] text-ink-subtle">
-                  Rendering custom frame sequence from /public/frames/{variant.frameDir}/
-                </p>
-              )}
             </div>
           )}
         </div>
