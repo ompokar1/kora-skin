@@ -15,6 +15,7 @@ interface VariantTheme {
   slug: string; // matches Product.slug
   frameDir: string; // optional public/frames/<frameDir>/manifest.json
   hasFrames?: boolean; // true only when frames exist in public/frames/<frameDir>/
+  frameBgImage?: string; // matching blank studio backdrop for transparent RGBA frames
   fullBleedImage?: string; // optional 16:9 3D campaign render
   cutoutMask?: string; // alpha mask so watermark sits physically BEHIND the 3D object
   wordmark: string;
@@ -41,6 +42,7 @@ const VARIANTS: VariantTheme[] = [
     slug: "c15-brightening-serum",
     frameDir: "c15-amber",
     hasFrames: true,
+    frameBgImage: "/images/hero-c15-bg.jpg",
     fullBleedImage: "/images/hero-c15-3d.jpg",
     cutoutMask: "/images/hero-c15-mask.png?v=2",
     wordmark: "Vitamin C",
@@ -564,7 +566,21 @@ export function AppleScrollStage({
           style={{ background: variant.glowB }}
         />
 
-        {/* LAYER 1 (z-1): Full-bleed 3D campaign backdrop */}
+        {/* LAYER 0 (z-0): Pixel-matched static studio plate behind wordmark & transparent video frames */}
+        {frameSequenceActive && variant.frameBgImage && (
+          <div className="pointer-events-none absolute inset-0 z-[1]">
+            <Image
+              src={variant.frameBgImage}
+              alt=""
+              fill
+              priority
+              sizes="100vw"
+              className="object-cover object-center"
+            />
+          </div>
+        )}
+
+        {/* LAYER 1 (z-1): Full-bleed 3D campaign backdrop (hidden automatically once RGBA frames play) */}
         <div className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center overflow-hidden">
           <div
             ref={productLayerRef}
@@ -641,23 +657,23 @@ export function AppleScrollStage({
           </div>
         </div>
 
-        {/* LAYER 4 (z-5): Real-time 60fps <canvas> (particle vortex or dropped-in WebP frames) */}
+        {/* LAYER 4 (z-5): Real-time 60fps <canvas> (transparent RGBA video frames sit IN FRONT of wordmark) */}
         <canvas
           ref={canvasRef}
           aria-hidden="true"
           className={`pointer-events-none absolute inset-0 h-full w-full ${
-            frameSequenceActive ? "z-[2]" : "z-[5]"
+            frameSequenceActive && !variant.frameBgImage ? "z-[2]" : "z-[5]"
           }`}
         />
 
-        {/* Soft left-side warm scrim for Chapter 0 headline readability over video frames */}
+        {/* Soft left-side warm scrim for Chapter 0 headline readability */}
         <div
           ref={scrimRef}
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-[6] opacity-0 transition-opacity duration-300"
           style={{
             background:
-              "linear-gradient(to right, rgba(246,236,217,0.92) 0%, rgba(246,236,217,0.68) 26%, rgba(246,236,217,0.16) 44%, transparent 60%)",
+              "linear-gradient(to right, rgba(240,224,196,0.88) 0%, rgba(240,224,196,0.48) 24%, transparent 46%)",
           }}
         />
 
