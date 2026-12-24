@@ -299,10 +299,13 @@ export function AppleScrollStage({
           framesCacheRef.current[variant.frameDir] = entries;
           let activated = false;
 
-          const loadFrame = (idx: number) => {
+          const loadFrame = (idx: number, highPriority = false) => {
             if (cancelled || entries[idx]) return;
             const img = new window.Image();
             img.decoding = "async";
+            if (highPriority) {
+              img.fetchPriority = "high";
+            }
             const entry: FrameEntry = { el: img, bitmap: null, ready: false };
             entries[idx] = entry;
             const num = String(idx + 1).padStart(pad, "0");
@@ -344,8 +347,8 @@ export function AppleScrollStage({
             };
           };
 
-          // Pass 1: load first frame + coarse keyframes immediately
-          loadFrame(0);
+          // Pass 1: load first frame at high priority + coarse keyframes immediately
+          loadFrame(0, true);
           for (let i = 6; i < count; i += 6) {
             loadFrame(i);
           }
@@ -387,12 +390,13 @@ export function AppleScrollStage({
       const rect = canvas.getBoundingClientRect();
       vw = rect.width || window.innerWidth;
       vh = rect.height || window.innerHeight;
-      // Cap DPR at 1 for 1280x720 video frames (4x faster GPU fill rate on HiDPI screens)
-      const isVideoMode = Boolean(enableFrameSequence && variantRef.current.hasFrames);
-      dpr = isVideoMode ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+      // Full crisp HiDPI rendering (pre-decoded ImageBitmaps keep drawImage fast!)
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(vw * dpr);
       canvas.height = Math.round(vh * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
       lastDrawnFrameRef.current = null;
     };
     resize();
@@ -528,12 +532,12 @@ export function AppleScrollStage({
       if (!drewFrames) {
         renderParticles(p);
       }
-      // Pure GPU-composited 3D mouse tilt + parallax on the oversized (scale 1.07) canvas
-      // Only writes style.transform when values actually change
+      // Pure GPU-composited 3D mouse tilt + parallax on the oversized (scale 1.05) canvas
+      // Tighter overscan keeps native 1080p sharpness with zero edge seams
       if (drewFrames && canvas) {
         const nextT = reduceMotion
-          ? "scale(1.02)"
-          : `perspective(1200px) translate3d(${(curMx * -1.8).toFixed(2)}%, ${(curMy * -1.3 + Math.sin(time * 1.1) * 0.32).toFixed(2)}%, 0) rotateX(${(-curMy * 2.8).toFixed(2)}deg) rotateY(${(curMx * 4.0).toFixed(2)}deg) scale(1.07)`;
+          ? "scale(1.01)"
+          : `perspective(1200px) translate3d(${(curMx * -1.4).toFixed(2)}%, ${(curMy * -1.0 + Math.sin(time * 1.1) * 0.25).toFixed(2)}%, 0) rotateX(${(-curMy * 2.5).toFixed(2)}deg) rotateY(${(curMx * 3.6).toFixed(2)}deg) scale(1.05)`;
         if (nextT !== lastTransform) {
           lastTransform = nextT;
           canvas.style.transform = nextT;
