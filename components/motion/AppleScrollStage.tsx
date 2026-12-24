@@ -258,8 +258,16 @@ export function AppleScrollStage({
     (product ? { label: product.size, price: product.price } : null);
 
   function selectVariant(id: string) {
+    if (id === variantId) return;
     setVariantId(id);
     setSelectedSizeIdx(0);
+    lastDrawnFrameRef.current = null;
+    const sectionTop = sectionRef.current
+      ? Math.max(0, sectionRef.current.getBoundingClientRect().top + window.scrollY)
+      : 0;
+    if (Math.abs(window.scrollY - sectionTop) > 24) {
+      window.scrollTo({ top: sectionTop, behavior: "smooth" });
+    }
   }
 
   // Progressive loader for WebP/JPG frame sequences — cached per variant for zero-flash switching
