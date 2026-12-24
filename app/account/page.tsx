@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight, Heart, LogOut, Package, User as UserIcon } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Heart, LogOut, Package, User as UserIcon } from "lucide-react";
 import { formatDate, formatINR } from "@/lib/format";
 import { useStore } from "@/components/providers/StoreProvider";
 import { ProductCard } from "@/components/product/ProductCard";
@@ -41,6 +41,7 @@ function AccountContent() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [googleEnabled, setGoogleEnabled] = useState(false);
@@ -287,17 +288,32 @@ function AccountContent() {
                 <label htmlFor="acc-pass" className="block text-xs font-medium text-ink-muted">
                   Password
                 </label>
-                <input
-                  id="acc-pass"
-                  type="password"
-                  required
-                  minLength={6}
-                  autoComplete={mode === "login" ? "current-password" : "new-password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 6 characters"
-                  className="mt-1 h-11 w-full rounded-xl border border-border bg-bg px-3.5 text-sm text-ink focus:border-ink focus:outline-none"
-                />
+                <div className="relative mt-1">
+                  <input
+                    id="acc-pass"
+                    type={showPassword ? "text" : "password"}
+                    required
+                    minLength={6}
+                    autoComplete={mode === "login" ? "current-password" : "new-password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="At least 6 characters"
+                    className="h-11 w-full rounded-xl border border-border bg-bg pl-3.5 pr-11 text-sm text-ink focus:border-ink focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showPassword}
+                    className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface hover:text-ink"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" strokeWidth={1.6} />
+                    ) : (
+                      <Eye className="h-4 w-4" strokeWidth={1.6} />
+                    )}
+                  </button>
+                </div>
               </div>
 
               {authError && <p className="text-xs text-danger">{authError}</p>}
@@ -554,7 +570,7 @@ function AccountContent() {
           </div>
           <div>
             <label htmlFor="pf-addr" className="block text-xs font-medium text-ink-muted">
-              Street address
+              Home address
             </label>
             <input
               id="pf-addr"

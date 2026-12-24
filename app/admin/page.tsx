@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Pencil, Plus, Trash2, X } from "lucide-react";
+import { Eye, EyeOff, Pencil, Plus, Trash2, X } from "lucide-react";
 import { formatDate, formatINR } from "@/lib/format";
 import { useStore } from "@/components/providers/StoreProvider";
 import type { CategorySlug, Coupon, Order, OrderStatus, Product } from "@/lib/types";
@@ -27,6 +27,7 @@ export default function AdminPage() {
   const showDemoHints = process.env.NEXT_PUBLIC_SHOW_DEMO_HINTS === "true";
   const [email, setEmail] = useState(showDemoHints ? "admin@koraskin.in" : "");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState("");
 
   // Data
@@ -284,15 +285,30 @@ export default function AdminPage() {
             <label htmlFor="adm-pass" className="block text-xs font-medium text-ink-muted">
               Password
             </label>
-            <input
-              id="adm-pass"
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter password"
-              className="mt-1 h-11 w-full rounded-xl border border-border bg-bg px-3.5 text-sm text-ink focus:border-ink focus:outline-none"
-            />
+            <div className="relative mt-1">
+              <input
+                id="adm-pass"
+                type={showPassword ? "text" : "password"}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter password"
+                className="h-11 w-full rounded-xl border border-border bg-bg pl-3.5 pr-11 text-sm text-ink focus:border-ink focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface hover:text-ink"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" strokeWidth={1.6} />
+                ) : (
+                  <Eye className="h-4 w-4" strokeWidth={1.6} />
+                )}
+              </button>
+            </div>
           </div>
           {loginError && <p className="text-xs text-danger">{loginError}</p>}
           <button

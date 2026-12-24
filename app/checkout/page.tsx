@@ -360,7 +360,7 @@ export default function CheckoutPage() {
               </div>
               <div className="sm:col-span-2">
                 <label htmlFor="co-line1" className="block text-xs font-medium text-ink-muted">
-                  Street address
+                  Home address
                 </label>
                 <input
                   id="co-line1"
