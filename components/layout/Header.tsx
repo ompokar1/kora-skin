@@ -100,7 +100,7 @@ function renderHighlightedText(text: string, rawQuery: string) {
     i % 2 === 1 ? (
       <mark
         key={`${part}-${i}`}
-        className="rounded-sm bg-sage/20 px-0.5 font-semibold text-ink"
+        className="rounded-sm bg-sage/20 font-semibold text-ink"
       >
         {part}
       </mark>
@@ -218,10 +218,11 @@ export function Header() {
     };
   }, [searchOpen]);
 
-  // Close search on route change
+  // Close search and reset query on route change
   useEffect(() => {
     setSearchOpen(false);
     setMenuOpen(false);
+    setQuery("");
   }, [pathname]);
 
   const trimmedQuery = query.trim();
@@ -294,13 +295,14 @@ export function Header() {
   function goToQuery(term: string) {
     const clean = term.trim();
     if (clean) addRecentSearch(clean);
-    setQuery(clean);
+    setQuery("");
     setSearchOpen(false);
     router.push(clean ? `/shop?q=${encodeURIComponent(clean)}` : "/shop");
   }
 
   function goToProduct(product: Product) {
-    addRecentSearch(trimmedQuery || product.name);
+    addRecentSearch(product.name);
+    setQuery("");
     setSearchOpen(false);
     router.push(`/products/${product.slug}`);
   }
