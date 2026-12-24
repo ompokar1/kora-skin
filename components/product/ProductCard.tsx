@@ -210,7 +210,7 @@ export function ProductCard({
           />
         </button>
 
-        {/* Bottom quick-add frosted glass dock */}
+        {/* Bottom quick-add action (always visible for accessibility and discoverability) */}
         <button
           type="button"
           disabled={outOfStock}
@@ -225,10 +225,10 @@ export function ProductCard({
               maxStock: product.stock,
             })
           }
-          className={`btn-press absolute bottom-3.5 left-3.5 right-3.5 z-10 flex h-10 translate-y-0 items-center justify-center gap-1.5 rounded-full text-sm font-medium backdrop-blur-xl transition-[opacity,transform,background-color] duration-250 ease-[cubic-bezier(0.23,1,0.32,1)] sm:translate-y-2 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100 sm:focus-visible:translate-y-0 sm:focus-visible:opacity-100 disabled:cursor-not-allowed disabled:opacity-60 ${
+          className={`btn-press absolute bottom-3.5 left-3.5 right-3.5 z-10 flex h-10 items-center justify-center gap-1.5 rounded-full text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
             isDark
-              ? "border border-white/25 bg-white/95 text-ink shadow-[0_10px_28px_rgba(0,0,0,0.4)] hover:bg-white"
-              : "border border-white/80 bg-white/90 text-ink shadow-[0_10px_28px_rgba(20,20,19,0.12)] hover:bg-white"
+              ? "bg-white text-ink shadow-[0_10px_28px_rgba(0,0,0,0.4)] hover:bg-[#f4f1ec]"
+              : "bg-ink text-white shadow-[0_10px_24px_rgba(20,20,19,0.18)] hover:bg-[#2a2a28]"
           }`}
         >
           {outOfStock ? (
@@ -248,7 +248,7 @@ export function ProductCard({
           <div className="min-w-0">
             <Link
               href={`/products/${product.slug}`}
-              className={`block truncate text-[15px] font-medium transition-colors ${
+              className={`block truncate text-sm font-medium transition-colors ${
                 isDark
                   ? "text-[#F7F4EE] hover:text-white/75"
                   : "text-ink hover:text-ink-muted"
@@ -257,29 +257,30 @@ export function ProductCard({
               {product.name}
             </Link>
             <p
-              className={`mt-0.5 line-clamp-1 text-[13px] ${
+              className={`mt-0.5 line-clamp-1 text-xs ${
                 isDark ? "text-[#B5AEA2]" : "text-ink-muted"
               }`}
             >
               {product.keyActives[0] || product.categoryLabel} · {product.size}
             </p>
           </div>
-          <div className="shrink-0 text-right tabular-nums">
+          <div className="flex shrink-0 items-baseline gap-1.5 tabular-nums">
             <p
-              className={`text-[15px] font-medium ${
+              className={`text-sm font-medium ${
                 isDark ? "text-[#F7F4EE]" : "text-ink"
               }`}
             >
               {formatINR(product.price)}
             </p>
             {product.compareAtPrice && product.compareAtPrice > product.price && (
-              <p
-                className={`text-xs line-through ${
+              <del
+                className={`text-xs ${
                   isDark ? "text-[#8A8275]" : "text-ink-subtle"
                 }`}
               >
+                <span className="sr-only">Original price </span>
                 {formatINR(product.compareAtPrice)}
-              </p>
+              </del>
             )}
           </div>
         </div>

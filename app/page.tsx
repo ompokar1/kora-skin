@@ -51,10 +51,10 @@ export default async function HomePage() {
         <ScrollReveal>
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div>
-              <h2 className="text-[clamp(1.85rem,3.4vw,2.7rem)] font-medium leading-[1.08] tracking-[-0.03em] text-ink">
+              <h2 className="text-[length:var(--text-section)] font-medium leading-[1.08] tracking-[-0.03em] text-ink">
                 Shop by step
               </h2>
-              <p className="mt-2 text-[15px] text-ink-muted">
+              <p className="mt-2 text-base text-ink-muted">
                 Four essentials that replace a crowded twelve-step shelf.
               </p>
             </div>
@@ -65,31 +65,39 @@ export default async function HomePage() {
         </ScrollReveal>
 
         <div className="mt-12 grid gap-5 md:grid-cols-12">
-          {/* Large feature tile: Serums & oils */}
+          {/* Large feature tile: Serums & oils (unified radial-gradient cutout style) */}
           <ScrollReveal className="md:col-span-6">
             <Link
               href="/shop?category=serums"
-              className="group relative block aspect-[4/4.2] overflow-hidden rounded-[28px] bg-[#EBD9BC] md:aspect-auto md:h-full md:min-h-[480px]"
+              style={{
+                background:
+                  "radial-gradient(ellipse 95% 90% at 65% 30%, #F4E6CE 0%, #EBD9BC 60%, #E3CCA6 100%)",
+              }}
+              className="group relative flex h-full min-h-[420px] flex-col justify-between overflow-hidden rounded-[28px] p-7 md:min-h-[480px]"
             >
-              <Image
-                src="/images/hero-c15-3d.jpg"
-                alt="Serums and botanical facial oils"
-                fill
-                sizes="(max-width: 768px) 100vw, 50vw"
-                className="card-image-zoom object-cover object-center"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#1f170e]/70 via-[#1f170e]/10 to-transparent" />
-              <div className="absolute inset-x-6 bottom-6 flex items-end justify-between gap-4 text-white">
+              <div className="relative h-52 w-52 self-center overflow-hidden rounded-full shadow-[0_24px_48px_-18px_rgba(20,20,19,0.22)] ring-1 ring-white/80 transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-105 sm:h-64 sm:w-64">
+                <Image
+                  src="/images/hero-c15-3d.jpg"
+                  alt="Serums and botanical facial oils"
+                  fill
+                  sizes="(max-width: 768px) 220px, 260px"
+                  className="object-cover object-center"
+                />
+              </div>
+              <div className="mt-6 flex items-end justify-between gap-4 text-ink">
                 <div>
-                  <p className="text-xs font-medium text-white/80">2 formulas</p>
+                  <p className="text-xs font-medium text-[#7D4E1D]">2 formulas</p>
                   <h3 className="mt-1 text-2xl font-medium tracking-[-0.025em] sm:text-3xl">
                     Serums &amp; oils
                   </h3>
-                  <p className="mt-1 text-sm text-white/80">
+                  <p className="mt-1 text-sm text-ink-muted">
                     Stabilized Vitamin C &amp; cold-pressed rosehip
                   </p>
                 </div>
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/90 text-ink transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-105 group-hover:translate-x-0.5">
+                <span
+                  aria-hidden="true"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-ink/10 bg-white/90 text-ink transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5 group-hover:scale-105"
+                >
                   <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
                 </span>
               </div>
@@ -101,26 +109,30 @@ export default async function HomePage() {
             <ScrollReveal delay={70}>
               <Link
                 href="/shop?category=sun-care"
-                className="group relative flex h-full min-h-[230px] flex-col-reverse items-start justify-between gap-5 overflow-hidden rounded-[28px] p-6 sm:flex-row sm:items-center sm:p-7"
+                className="group relative flex h-full min-h-[230px] flex-col-reverse items-start justify-between gap-5 overflow-hidden rounded-[28px] p-6 sm:flex-row sm:items-end sm:p-7"
                 style={{
                   background:
                     "radial-gradient(ellipse 90% 100% at 80% 50%, #D1DFD1 0%, #E7EEE6 65%, #F2F6F1 100%)",
                 }}
               >
-                <div className="relative z-10 sm:max-w-[55%]">
-                  <p className="text-xs font-medium text-sage">PA++++ mineral</p>
-                  <h3 className="mt-1 text-2xl font-medium tracking-[-0.025em] text-ink">
-                    Sun care
-                  </h3>
-                  <p className="mt-1.5 text-sm text-ink-muted">
-                    Sheer non-nano zinc formulated for humid weather.
-                  </p>
-                  <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-ink">
-                    Explore SPF 50
-                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" />
+                <div className="relative z-10 flex w-full items-end justify-between gap-4 sm:w-auto sm:flex-1">
+                  <div>
+                    <p className="text-xs font-medium text-sage">PA++++ mineral</p>
+                    <h3 className="mt-1 text-2xl font-medium tracking-[-0.025em] text-ink">
+                      Sun care
+                    </h3>
+                    <p className="mt-1 text-sm text-ink-muted">
+                      Sheer non-nano zinc for humid weather.
+                    </p>
+                  </div>
+                  <span
+                    aria-hidden="true"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-ink/10 bg-white/90 text-ink transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5 group-hover:scale-105"
+                  >
+                    <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
                   </span>
                 </div>
-                <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-full shadow-[0_20px_40px_-16px_rgba(20,20,19,0.22)] ring-1 ring-white/80 transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-105 sm:h-44 sm:w-44">
+                <div className="relative h-28 w-28 shrink-0 self-center overflow-hidden rounded-full shadow-[0_20px_40px_-16px_rgba(20,20,19,0.22)] ring-1 ring-white/80 transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-105 sm:h-40 sm:w-40 sm:self-center">
                   <Image
                     src="/images/hero-mineral-3d.jpg"
                     alt="Mineral Shield SPF 50"
@@ -158,7 +170,12 @@ export default async function HomePage() {
                       </h3>
                       <p className="mt-0.5 text-xs text-ink-muted">pH-balanced oat gel</p>
                     </div>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-ink-muted transition-transform duration-200 group-hover:translate-x-1 group-hover:text-ink" />
+                    <span
+                      aria-hidden="true"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-ink/10 bg-white/90 text-ink transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5 group-hover:scale-105"
+                    >
+                      <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+                    </span>
                   </div>
                 </Link>
               </ScrollReveal>
@@ -188,7 +205,12 @@ export default async function HomePage() {
                       </h3>
                       <p className="mt-0.5 text-xs text-ink-muted">5-ceramide barrier</p>
                     </div>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-ink-muted transition-transform duration-200 group-hover:translate-x-1 group-hover:text-ink" />
+                    <span
+                      aria-hidden="true"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-ink/10 bg-white/90 text-ink transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5 group-hover:scale-105"
+                    >
+                      <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+                    </span>
                   </div>
                 </Link>
               </ScrollReveal>
@@ -221,10 +243,10 @@ export default async function HomePage() {
                 <p className="text-xs font-medium text-[#C8B9A6]">
                   After-hours collection
                 </p>
-                <h2 className="mt-2 text-[clamp(1.85rem,3.4vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.03em] text-[#F7F4EE]">
+                <h2 className="mt-2 text-[length:var(--text-section)] font-medium leading-[1.08] tracking-[-0.03em] text-[#F7F4EE]">
                   Weekly resets &amp; balms
                 </h2>
-                <p className="mt-2 max-w-md text-[15px] text-[#B5AEA2]">
+                <p className="mt-2 max-w-md text-base text-[#B5AEA2]">
                   Cold-pressed rosehip oil, Roman chamomile mist, soft pink kaolin
                   clay, and unscented peptide repair for quiet evenings.
                 </p>
@@ -232,7 +254,7 @@ export default async function HomePage() {
               <Magnetic>
                 <Link
                   href="/shop"
-                  className="btn-press inline-flex h-11 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-6 text-sm font-medium text-white backdrop-blur-md hover:border-white/40 hover:bg-white/15"
+                  className="btn-ghost-dark"
                 >
                   Explore all
                   <ArrowRight className="h-4 w-4" strokeWidth={1.6} />
@@ -256,10 +278,10 @@ export default async function HomePage() {
         <ScrollReveal>
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div>
-              <h2 className="text-[clamp(1.8rem,3.1vw,2.5rem)] font-medium leading-[1.1] tracking-[-0.03em] text-ink">
+              <h2 className="text-[length:var(--text-section)] font-medium leading-[1.1] tracking-[-0.03em] text-ink">
                 From people using it daily
               </h2>
-              <p className="mt-2 text-[15px] text-ink-muted">
+              <p className="mt-2 text-base text-ink-muted">
                 Honest feedback across sensitive, oily, and dry skin.
               </p>
             </div>
@@ -339,10 +361,10 @@ export default async function HomePage() {
         />
         <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-10 px-5 py-24 sm:px-8 md:grid-cols-2 md:gap-16">
           <ScrollReveal className="max-w-lg">
-            <h2 className="text-[clamp(2rem,3.6vw,3rem)] font-medium leading-[1.06] tracking-[-0.03em] text-ink">
+            <h2 className="text-[length:var(--text-section)] font-medium leading-[1.06] tracking-[-0.03em] text-ink">
               Thirty days to calmer skin.
             </h2>
-            <p className="mt-4 text-[15px] leading-relaxed text-ink-muted">
+            <p className="mt-4 text-base leading-relaxed text-ink-muted">
               Try any formula at home with free shipping over ₹1,499 and a quiet
               30-day return window. Use code{" "}
               <strong className="font-medium text-ink">KORA10</strong> for 10% off
@@ -352,7 +374,7 @@ export default async function HomePage() {
               <Magnetic>
                 <Link
                   href="/shop"
-                  className="btn-press inline-flex h-12 items-center gap-2 rounded-full bg-ink px-7 text-[15px] font-medium text-white shadow-[0_10px_28px_rgba(20,20,19,0.16)] hover:bg-[#2a2a28]"
+                  className="btn-primary h-12 px-7 shadow-[0_10px_28px_rgba(20,20,19,0.16)]"
                 >
                   Shop essentials
                   <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
@@ -360,7 +382,7 @@ export default async function HomePage() {
               </Magnetic>
               <Link
                 href="/account"
-                className="btn-press inline-flex h-12 items-center rounded-full border border-ink/20 bg-white/75 px-6 text-[15px] font-medium text-ink backdrop-blur-sm hover:border-ink/45 hover:bg-white"
+                className="btn-secondary h-12 px-6"
               >
                 Track an order
               </Link>

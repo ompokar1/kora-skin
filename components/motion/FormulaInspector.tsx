@@ -116,7 +116,7 @@ export function FormulaInspector() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setActiveId(item.id)}
-                  className={`btn-press rounded-full border px-4 py-1.5 text-xs font-medium transition-colors duration-200 ${
+                  className={`pill-tab border ${
                     active
                       ? "border-ink bg-ink text-white"
                       : "border-ink/15 bg-white/65 text-ink backdrop-blur-sm hover:border-ink/40 hover:bg-white"
@@ -129,10 +129,10 @@ export function FormulaInspector() {
           </div>
 
           <div key={current.id} className="animate-soft-rise mt-6">
-            <h2 className="text-[clamp(1.8rem,3.1vw,2.55rem)] font-medium leading-[1.1] tracking-[-0.03em] text-ink">
+            <h2 className="text-[length:var(--text-section)] font-medium leading-[1.1] tracking-[-0.03em] text-ink">
               {current.headline}
             </h2>
-            <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-ink-muted">
+            <p className="mt-4 max-w-lg text-base leading-relaxed text-ink-muted">
               {current.description}
             </p>
 
@@ -182,7 +182,7 @@ export function FormulaInspector() {
               <Magnetic>
                 <Link
                   href={`/products/${current.slug}`}
-                  className="btn-press inline-flex h-11 items-center gap-2 rounded-full bg-ink px-6 text-sm font-medium text-white hover:bg-[#2a2a28]"
+                  className="btn-primary"
                 >
                   Inspect formula
                   <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
@@ -190,7 +190,7 @@ export function FormulaInspector() {
               </Magnetic>
               <Link
                 href="/shop"
-                className="btn-press inline-flex h-11 items-center rounded-full border border-ink/20 bg-white/75 px-5 text-sm font-medium text-ink hover:border-ink/50 hover:bg-white"
+                className="btn-secondary"
               >
                 All ingredients
               </Link>

@@ -88,6 +88,21 @@ export function RoutineShowcase({ products }: { products: Product[] }) {
     .filter((s): s is RoutineStep & { product: Product } => Boolean(s.product));
 
   const active = resolvedSteps[activeIdx] || resolvedSteps[0];
+  const routineTotal = resolvedSteps.reduce((sum, s) => sum + s.product.price, 0);
+
+  function addFullRoutine() {
+    resolvedSteps.forEach(({ product }) => {
+      addToCart({
+        productId: product.id,
+        slug: product.slug,
+        name: product.name,
+        size: product.size,
+        price: product.price,
+        image: product.images[0] || "/images/serum.jpg",
+        maxStock: product.stock,
+      });
+    });
+  }
 
   function switchPeriod(next: "am" | "pm") {
     setPeriod(next);
@@ -119,7 +134,7 @@ export function RoutineShowcase({ products }: { products: Product[] }) {
                 role="tab"
                 aria-selected={period === p}
                 onClick={() => switchPeriod(p)}
-                className={`relative z-10 h-9 rounded-full px-5 text-sm font-medium transition-colors duration-200 ${
+                className={`pill-tab relative z-10 ${
                   period === p ? "text-ink" : "text-ink-muted hover:text-ink"
                 }`}
               >
@@ -130,42 +145,41 @@ export function RoutineShowcase({ products }: { products: Product[] }) {
 
           <h2
             key={`h-${period}`}
-            className="animate-soft-rise mt-6 text-[clamp(1.7rem,2.9vw,2.35rem)] font-medium leading-[1.12] tracking-[-0.025em] text-ink"
+            className="animate-soft-rise mt-6 text-[length:var(--text-section)] font-medium leading-[1.1] tracking-[-0.03em] text-ink"
           >
             {routine.headline}
           </h2>
           <p
             key={`p-${period}`}
-            className="animate-soft-rise mt-3 max-w-lg text-[15px] leading-relaxed text-ink-muted"
+            className="animate-soft-rise mt-3 max-w-lg text-base leading-relaxed text-ink-muted"
             style={{ animationDelay: "50ms" }}
           >
             {routine.summary}
           </p>
 
-          <div className="mt-8 space-y-2.5">
+          <div className="mt-8 space-y-2.5" role="group" aria-label={`${routine.label} routine steps`}>
             {resolvedSteps.map((item, idx) => {
               const isSelected = idx === activeIdx;
               return (
                 <button
                   key={`${period}-${item.product.id}`}
                   type="button"
-                  onMouseEnter={() => setActiveIdx(idx)}
-                  onFocus={() => setActiveIdx(idx)}
+                  aria-pressed={isSelected}
                   onClick={() => setActiveIdx(idx)}
-                  className={`group flex w-full items-center justify-between gap-4 rounded-2xl border p-4 text-left transition-[transform,background-color,border-color,box-shadow] duration-250 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+                  className={`group flex w-full items-center justify-between gap-4 rounded-2xl border p-4 text-left transition-[transform,background-color,border-color,box-shadow] duration-200 ${
                     isSelected
-                      ? "translate-x-1 border-ink/25 bg-bg shadow-[0_8px_24px_rgba(20,20,19,0.05)]"
-                      : "border-transparent bg-transparent hover:border-border hover:bg-surface/40"
+                      ? "border-ink bg-bg shadow-[0_8px_24px_rgba(20,20,19,0.06)]"
+                      : "border-border bg-surface/40 hover:border-ink/30 hover:bg-bg/80"
                   }`}
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-2">
                       <span className="text-xs font-medium text-sage">
-                        {item.step}
+                        Step {idx + 1} · {item.step}
                       </span>
                       <span className="text-xs text-ink-subtle">· {item.timing}</span>
                     </div>
-                    <p className="mt-1 text-[15px] font-medium text-ink">
+                    <p className="mt-1 text-base font-medium text-ink">
                       {item.product.name}
                     </p>
                     <p className="mt-0.5 text-xs text-ink-muted">{item.note}</p>
@@ -178,37 +192,46 @@ export function RoutineShowcase({ products }: { products: Product[] }) {
             })}
           </div>
 
-          <div className="mt-7 flex flex-wrap items-center gap-3">
-            {active && (
-              <Magnetic>
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+            {resolvedSteps.length > 0 && (
+              <Magnetic className="flex-1">
                 <button
                   type="button"
-                  onClick={() =>
-                    addToCart({
-                      productId: active.product.id,
-                      slug: active.product.slug,
-                      name: active.product.name,
-                      size: active.product.size,
-                      price: active.product.price,
-                      image: active.product.images[0] || "/images/serum.jpg",
-                      maxStock: active.product.stock,
-                    })
-                  }
-                  className="btn-press inline-flex h-11 items-center gap-2 rounded-full bg-ink px-6 text-sm font-medium text-white hover:bg-[#2a2a28]"
+                  onClick={addFullRoutine}
+                  className="btn-primary h-12 w-full"
                 >
                   <Plus className="h-4 w-4" strokeWidth={1.75} />
-                  Add {active.product.name.split(" ")[0]} · {formatINR(active.product.price)}
+                  Add full routine · {formatINR(routineTotal)}
                 </button>
               </Magnetic>
             )}
-            <Link
-              href="/shop"
-              className="btn-press inline-flex h-11 items-center gap-1.5 rounded-full border border-border px-5 text-sm font-medium text-ink hover:border-ink"
-            >
-              Shop all
-              <ArrowRight className="h-4 w-4" strokeWidth={1.6} />
-            </Link>
+            {active && (
+              <button
+                type="button"
+                onClick={() =>
+                  addToCart({
+                    productId: active.product.id,
+                    slug: active.product.slug,
+                    name: active.product.name,
+                    size: active.product.size,
+                    price: active.product.price,
+                    image: active.product.images[0] || "/images/serum.jpg",
+                    maxStock: active.product.stock,
+                  })
+                }
+                className="btn-secondary h-12 shrink-0"
+              >
+                Add {active.step} · {formatINR(active.product.price)}
+              </button>
+            )}
           </div>
+          <Link
+            href="/shop"
+            className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted transition-colors hover:text-ink"
+          >
+            Browse full shop
+            <ArrowRight className="h-4 w-4" strokeWidth={1.6} />
+          </Link>
         </div>
 
         {/* Crossfading showcase frame */}

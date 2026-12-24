@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowDown, ArrowRight, Plus } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, Plus } from "lucide-react";
 import { formatINR } from "@/lib/format";
 import { useStore } from "@/components/providers/StoreProvider";
 import { Magnetic } from "./Magnetic";
@@ -628,21 +628,24 @@ export function AppleScrollStage({
         wordmarkRef.current.style.opacity = String(clamp(1 - p * 0.4, 0.4, 1));
       }
 
-      // Chapter opacity & vertical glide — continuous overlapping cubic crossfades (zero dead zone!)
+      // Chapter opacity & vertical glide — crisp crossfades with proper inert/aria-hidden toggling
       const setChapter = (el: HTMLDivElement | null, op: number, drift: number) => {
         if (!el) return;
         const clampedOp = clamp(op, 0, 1);
         const visible = clampedOp > 0.01;
+        const active = clampedOp > 0.5;
         el.style.visibility = visible ? "visible" : "hidden";
         el.style.opacity = clampedOp.toFixed(3);
         el.style.transform = `translate3d(0, ${((1 - clampedOp) * drift).toFixed(1)}px, 0)`;
-        el.style.pointerEvents = clampedOp > 0.25 ? "auto" : "none";
+        el.style.pointerEvents = active ? "auto" : "none";
+        el.toggleAttribute("inert", !active);
+        el.setAttribute("aria-hidden", String(!active));
       };
 
-      setChapter(ch0Ref.current, p <= 0.12 ? 1 : easeSmooth(1 - (p - 0.12) / 0.13), -20);
-      setChapter(ch1Ref.current, smoothWindow(p, 0.16, 0.12, 0.60, 0.12), 20);
-      setChapter(ch2Ref.current, smoothWindow(p, 0.50, 0.12, 0.87, 0.10), 20);
-      setChapter(ch3Ref.current, easeSmooth((p - 0.78) / 0.12), 22);
+      setChapter(ch0Ref.current, p <= 0.12 ? 1 : easeSmooth(1 - (p - 0.12) / 0.10), -20);
+      setChapter(ch1Ref.current, smoothWindow(p, 0.18, 0.10, 0.58, 0.10), 20);
+      setChapter(ch2Ref.current, smoothWindow(p, 0.50, 0.10, 0.80, 0.08), 20);
+      setChapter(ch3Ref.current, easeSmooth((p - 0.76) / 0.06), 16);
 
       rafId = requestAnimationFrame(tick);
     };
@@ -802,17 +805,17 @@ export function AppleScrollStage({
             >
               {variant.wordmark}
             </p>
-            <h1 className="text-[clamp(2.3rem,5.2vw,4.35rem)] font-medium leading-[1.03] tracking-[-0.04em] text-ink">
+            <h1 className="text-[length:var(--text-hero)] font-medium leading-[1.03] tracking-[-0.04em] text-ink">
               {variant.heroLine}
             </h1>
-            <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-ink-muted sm:text-[17px]">
+            <p className="mt-4 max-w-sm text-base leading-relaxed text-ink-muted sm:text-lg">
               {variant.heroSub}
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <Magnetic>
                 <Link
                   href="/shop"
-                  className="btn-press inline-flex h-11 items-center gap-2 rounded-full bg-ink px-6 text-sm font-medium text-white shadow-[0_8px_24px_rgba(20,20,19,0.16)] hover:bg-[#2a2a28]"
+                  className="btn-primary shadow-[0_8px_24px_rgba(20,20,19,0.16)]"
                 >
                   Shop collection
                   <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
@@ -821,17 +824,21 @@ export function AppleScrollStage({
               {product && (
                 <Link
                   href={`/products/${product.slug}`}
-                  className="btn-press inline-flex h-11 items-center rounded-full border border-ink/20 bg-white/75 px-5 text-sm font-medium text-ink backdrop-blur-md hover:border-ink/45 hover:bg-white"
+                  className="btn-secondary"
                 >
                   View {product.name.split(" ")[0]}
                 </Link>
               )}
             </div>
-            <span className="mt-6 inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted">
-              <ArrowDown className="h-3.5 w-3.5 animate-bounce" strokeWidth={1.75} />
+            <span className="mt-6 inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted lg:hidden">
+              <ArrowDown className="h-3.5 w-3.5 animate-bounce" strokeWidth={1.75} aria-hidden="true" />
               Scroll to explore
             </span>
           </div>
+          <span className="pointer-events-none absolute bottom-8 right-8 hidden items-center gap-1.5 text-xs font-medium text-ink-muted lg:inline-flex">
+            <ArrowDown className="h-3.5 w-3.5 animate-bounce" strokeWidth={1.75} aria-hidden="true" />
+            Scroll to explore
+          </span>
         </div>
 
         {/* CHAPTER 1: Left narrative (crisp solid card — never washes out or lags over video) */}
@@ -893,21 +900,28 @@ export function AppleScrollStage({
                 {product.shortTagline}
               </p>
 
-              <div className="mt-5 flex flex-wrap gap-2">
-                {product.sizes.map((s, idx) => (
-                  <button
-                    key={s.label}
-                    type="button"
-                    onClick={() => setSelectedSizeIdx(idx)}
-                    className={`btn-press rounded-full border px-4 py-1.5 text-xs font-medium tabular-nums ${
-                      selectedSizeIdx === idx
-                        ? "border-ink bg-ink text-white"
-                        : "border-border bg-white/90 text-ink hover:border-ink/40"
-                    }`}
-                  >
-                    {s.label} · {formatINR(s.price)}
-                  </button>
-                ))}
+              <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Choose bottle size">
+                {product.sizes.map((s, idx) => {
+                  const selected = selectedSizeIdx === idx;
+                  return (
+                    <button
+                      key={s.label}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setSelectedSizeIdx(idx)}
+                      className={`btn-press inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-medium tabular-nums ${
+                        selected
+                          ? "border-ink bg-ink text-white ring-2 ring-ink/15"
+                          : "border-ink/25 bg-white text-ink hover:border-ink/60"
+                      }`}
+                    >
+                      {selected && (
+                        <Check className="h-3 w-3" strokeWidth={2.2} aria-hidden="true" />
+                      )}
+                      {s.label} · {formatINR(s.price)}
+                    </button>
+                  );
+                })}
               </div>
 
               <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -926,7 +940,7 @@ export function AppleScrollStage({
                         maxStock: product.stock,
                       })
                     }
-                    className="btn-press flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ink px-6 text-sm font-medium text-white hover:bg-[#2a2a28] disabled:opacity-50"
+                    className="btn-primary h-12 w-full shadow-[0_12px_28px_rgba(20,20,19,0.22)]"
                   >
                     <Plus className="h-4 w-4" strokeWidth={1.75} />
                     Add to bag · {formatINR(activeSize.price)}
@@ -934,7 +948,7 @@ export function AppleScrollStage({
                 </Magnetic>
                 <Link
                   href={`/products/${product.slug}`}
-                  className="btn-press inline-flex h-12 items-center rounded-full border border-border bg-white px-5 text-sm font-medium text-ink hover:border-ink"
+                  className="btn-secondary h-12"
                 >
                   Details
                 </Link>
@@ -944,7 +958,11 @@ export function AppleScrollStage({
         </div>
 
         {/* Floating Variant Theme Switcher Dock */}
-        <div className="absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-black/[0.08] bg-[#FAF8F4]/[0.94] p-1.5 shadow-[0_12px_32px_rgba(20,20,19,0.14)] backdrop-blur-sm">
+        <div
+          role="group"
+          aria-label="Choose signature formula"
+          className="absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-black/[0.08] bg-[#FAF8F4]/[0.94] p-1.5 shadow-[0_12px_32px_rgba(20,20,19,0.14)] backdrop-blur-sm"
+        >
           {VARIANTS.map((v) => {
             const active = v.id === variant.id;
             return (

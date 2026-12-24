@@ -47,19 +47,19 @@ export function CollectionShowcase({ products }: { products: Product[] }) {
 
   return (
     <section className="mx-auto max-w-7xl px-5 py-24 sm:px-8">
-      <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+      <div className="flex flex-col gap-5">
         <div>
-          <h2 className="text-[clamp(1.85rem,3.4vw,2.7rem)] font-medium leading-[1.08] tracking-[-0.03em] text-ink">
+          <h2 className="text-[length:var(--text-section)] font-medium leading-[1.08] tracking-[-0.03em] text-ink">
             The collection
           </h2>
-          <p className="mt-2 max-w-md text-[15px] text-ink-muted">
+          <p className="mt-2 max-w-md text-base text-ink-muted">
             Every bottle is fragrance-free, pH-balanced, and made to layer cleanly
             without pilling or heaviness.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4">
-          {/* Interactive sliding pill filter */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          {/* Interactive pill filter aligned left with section heading */}
           <div
             role="tablist"
             aria-label="Filter collection"
@@ -74,7 +74,7 @@ export function CollectionShowcase({ products }: { products: Product[] }) {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setFilter(f.key)}
-                  className={`btn-press whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors duration-200 sm:px-4 ${
+                  className={`pill-tab ${
                     active
                       ? "bg-ink text-white shadow-xs"
                       : "text-ink-muted hover:text-ink"
