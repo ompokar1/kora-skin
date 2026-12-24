@@ -237,34 +237,7 @@ h2 {
   transform: translate3d(0, 0, 0);
 }
 
-/* Cursor halo (fine pointer desktop only) */
-.cursor-halo {
-  width: 28px;
-  height: 28px;
-  border: 1px solid rgba(20, 20, 19, 0.28);
-  background-color: transparent;
-  backdrop-filter: blur(0px);
-  transition: width 260ms var(--ease-out), height 260ms var(--ease-out),
-    background-color 260ms var(--ease-out), border-color 260ms var(--ease-out),
-    opacity 220ms ease, backdrop-filter 260ms ease;
-  will-change: transform, width, height;
-}
-
-.cursor-halo[data-mode="link"] {
-  width: 40px;
-  height: 40px;
-  border-color: rgba(63, 84, 69, 0.45);
-  background-color: rgba(63, 84, 69, 0.06);
-}
-
-.cursor-halo[data-pressed="true"] {
-  transform: translate(-50%, -50%) scale(0.88);
-}
-
 @media (pointer: coarse), (prefers-reduced-motion: reduce) {
-  .cursor-halo {
-    display: none !important;
-  }
   .reveal-block {
     opacity: 1;
     transform: none;

@@ -5,7 +5,6 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { CartDrawer } from "@/components/layout/CartDrawer";
 import { Toast } from "@/components/ui/Toast";
-import { CursorFollower } from "@/components/motion/CursorFollower";
 import { SmoothScroll } from "@/components/motion/SmoothScroll";
 import "./globals.css";
 
@@ -88,7 +87,6 @@ export default function RootLayout({
             <Footer />
             <CartDrawer />
             <Toast />
-            <CursorFollower />
           </SmoothScroll>
         </StoreProvider>
       </body>
