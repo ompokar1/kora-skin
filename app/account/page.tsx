@@ -59,7 +59,7 @@ function AccountContent() {
   useEffect(() => {
     const t = searchParams.get("tab");
     if (t === "wishlist" || t === "profile" || t === "orders") {
-      setTab(t);
+      setTab(t === "wishlist" && user?.role === "admin" ? "orders" : t);
     }
     const err = searchParams.get("authError");
     if (err) {
@@ -73,7 +73,13 @@ function AccountContent() {
         messages[err] || "Could not sign in with Google. Please try again."
       );
     }
-  }, [searchParams]);
+  }, [searchParams, user?.role]);
+
+  useEffect(() => {
+    if (user?.role === "admin" && tab === "wishlist") {
+      setTab("orders");
+    }
+  }, [user?.role, tab]);
 
   useEffect(() => {
     fetch("/api/auth/me", { cache: "no-store" })
@@ -441,7 +447,9 @@ function AccountContent() {
       <div className="mt-6 flex gap-2">
         {[
           { id: "orders" as const, label: `Orders (${orders.length})`, icon: Package },
-          { id: "wishlist" as const, label: `Wishlist (${wishlistProducts.length})`, icon: Heart },
+          ...(user.role === "admin"
+            ? []
+            : [{ id: "wishlist" as const, label: `Wishlist (${wishlistProducts.length})`, icon: Heart }]),
           { id: "profile" as const, label: "Profile & address", icon: UserIcon },
         ].map((item) => {
           const Icon = item.icon;
@@ -512,8 +520,8 @@ function AccountContent() {
         </div>
       )}
 
-      {/* Wishlist Tab */}
-      {tab === "wishlist" && (
+      {/* Wishlist Tab (customers only) */}
+      {tab === "wishlist" && user.role !== "admin" && (
         <div className="mt-8">
           {wishlistProducts.length === 0 ? (
             <div className="rounded-3xl border border-border bg-white px-6 py-16 text-center">
