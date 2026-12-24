@@ -188,12 +188,23 @@ function clamp(n: number, min = 0, max = 1) {
   return Math.max(min, Math.min(max, n));
 }
 
+function easeSmooth(t: number) {
+  const c = clamp(t, 0, 1);
+  return c * c * (3 - 2 * c);
+}
+
 function smoothWindow(p: number, start: number, fadeIn: number, end: number, fadeOut: number) {
-  if (p < start || p > end) return 0;
-  if (p < start + fadeIn) return (p - start) / fadeIn;
-  if (p > end - fadeOut) return (end - p) / fadeOut;
+  if (p <= start || p >= end) return 0;
+  if (p < start + fadeIn) return easeSmooth((p - start) / fadeIn);
+  if (p > end - fadeOut) return easeSmooth((end - p) / fadeOut);
   return 1;
 }
+
+type FrameEntry = {
+  el: HTMLImageElement;
+  bitmap: ImageBitmap | null;
+  ready: boolean;
+};
 
 export function AppleScrollStage({
   products,
@@ -219,9 +230,9 @@ export function AppleScrollStage({
   const ch3Ref = useRef<HTMLDivElement>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
 
-  const loadedFramesRef = useRef<HTMLImageElement[]>([]);
-  const framesCacheRef = useRef<Record<string, HTMLImageElement[]>>({});
-  const lastDrawnFrameRef = useRef<HTMLImageElement | null>(null);
+  const loadedFramesRef = useRef<FrameEntry[]>([]);
+  const framesCacheRef = useRef<Record<string, FrameEntry[]>>({});
+  const lastDrawnFrameRef = useRef<FrameEntry | null>(null);
   const particlesRef = useRef<Particle[]>(createParticles(64));
 
   const variant = useMemo(
@@ -284,41 +295,69 @@ export function AppleScrollStage({
           const prefix = manifest.prefix ?? "frame-";
           const pad = manifest.pad ?? 3;
           const ext = manifest.ext ?? "webp";
-          const imgs: HTMLImageElement[] = new Array(count);
-          framesCacheRef.current[variant.frameDir] = imgs;
+          const entries: FrameEntry[] = new Array(count);
+          framesCacheRef.current[variant.frameDir] = entries;
           let activated = false;
 
           const loadFrame = (idx: number) => {
-            if (cancelled || imgs[idx]) return;
+            if (cancelled || entries[idx]) return;
             const img = new window.Image();
             img.decoding = "async";
+            const entry: FrameEntry = { el: img, bitmap: null, ready: false };
+            entries[idx] = entry;
             const num = String(idx + 1).padStart(pad, "0");
             img.src = `/frames/${variant.frameDir}/${prefix}${num}.${ext}`;
             img.onload = () => {
               if (cancelled) return;
-              if (!activated) {
-                activated = true;
-                loadedFramesRef.current = imgs;
-                setFrameSequenceActive(true);
+              // Pre-decode off the main thread so scroll drawImage never stutters
+              if (typeof createImageBitmap === "function") {
+                createImageBitmap(img)
+                  .then((bm) => {
+                    if (cancelled) {
+                      bm.close();
+                      return;
+                    }
+                    entry.bitmap = bm;
+                    entry.ready = true;
+                    if (!activated) {
+                      activated = true;
+                      loadedFramesRef.current = entries;
+                      setFrameSequenceActive(true);
+                    }
+                  })
+                  .catch(() => {
+                    entry.ready = true;
+                    if (!activated) {
+                      activated = true;
+                      loadedFramesRef.current = entries;
+                      setFrameSequenceActive(true);
+                    }
+                  });
+              } else {
+                entry.ready = true;
+                if (!activated) {
+                  activated = true;
+                  loadedFramesRef.current = entries;
+                  setFrameSequenceActive(true);
+                }
               }
             };
-            imgs[idx] = img;
           };
 
-          // Pass 1: load first frame + coarse keyframes immediately for instant scrubbing
+          // Pass 1: load first frame + coarse keyframes immediately
           loadFrame(0);
-          for (let i = 4; i < count; i += 4) {
+          for (let i = 6; i < count; i += 6) {
             loadFrame(i);
           }
           loadFrame(count - 1);
 
-          // Pass 2: fill in all intermediate frames smoothly after initial paint
+          // Pass 2: pre-decode remaining frames smoothly in the background
           const timer = window.setTimeout(() => {
             if (cancelled) return;
             for (let i = 0; i < count; i++) {
               loadFrame(i);
             }
-          }, 150);
+          }, 80);
 
           return () => window.clearTimeout(timer);
         }
@@ -335,12 +374,12 @@ export function AppleScrollStage({
     const section = sectionRef.current;
     const canvas = canvasRef.current;
     if (!section || !canvas) return;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { alpha: true });
     if (!ctx) return;
 
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let dpr = 1;
     let vw = 0;
     let vh = 0;
 
@@ -348,7 +387,9 @@ export function AppleScrollStage({
       const rect = canvas.getBoundingClientRect();
       vw = rect.width || window.innerWidth;
       vh = rect.height || window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // Cap DPR at 1 for 1280x720 video frames (4x faster GPU fill rate on HiDPI screens)
+      const isVideoMode = Boolean(enableFrameSequence && variantRef.current.hasFrames);
+      dpr = isVideoMode ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.round(vw * dpr);
       canvas.height = Math.round(vh * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -362,6 +403,7 @@ export function AppleScrollStage({
     let targetMy = 0;
     let curMx = 0;
     let curMy = 0;
+    let lastTransform = "";
     let time = 0;
     let rafId = 0;
 
@@ -390,32 +432,37 @@ export function AppleScrollStage({
         Math.max(0, Math.round(p * (frames.length - 1)))
       );
       // Nearest-loaded-frame fallback so rapid scrolling never flashes blank
-      let img: HTMLImageElement | undefined = frames[target];
-      if (!img || !img.complete || img.naturalWidth === 0) {
-        img = undefined;
+      let entry: FrameEntry | undefined = frames[target];
+      if (!entry || !entry.ready) {
+        entry = undefined;
         for (let delta = 1; delta < frames.length; delta++) {
           const left = frames[target - delta];
-          if (left && left.complete && left.naturalWidth > 0) {
-            img = left;
+          if (left && left.ready) {
+            entry = left;
             break;
           }
           const right = frames[target + delta];
-          if (right && right.complete && right.naturalWidth > 0) {
-            img = right;
+          if (right && right.ready) {
+            entry = right;
             break;
           }
         }
       }
-      if (!img) return false;
+      if (!entry) return false;
 
-      // Skip redundant canvas redraws when frame hasn't changed (keeps scroll 60fps smooth)
-      if (lastDrawnFrameRef.current === img) return true;
-      lastDrawnFrameRef.current = img;
+      // Skip redundant canvas redraws when frame hasn't changed (keeps scroll locked at 60fps)
+      if (lastDrawnFrameRef.current === entry) return true;
+      lastDrawnFrameRef.current = entry;
 
-      const scale = Math.max(vw / img.naturalWidth, vh / img.naturalHeight);
-      const dw = img.naturalWidth * scale;
-      const dh = img.naturalHeight * scale;
-      ctx.drawImage(img, (vw - dw) / 2, (vh - dh) / 2, dw, dh);
+      const src = entry.bitmap || entry.el;
+      const sw = entry.bitmap ? entry.bitmap.width : entry.el.naturalWidth;
+      const sh = entry.bitmap ? entry.bitmap.height : entry.el.naturalHeight;
+      if (!sw || !sh) return false;
+
+      const scale = Math.max(vw / sw, vh / sh);
+      const dw = sw * scale;
+      const dh = sh * scale;
+      ctx.drawImage(src, (vw - dw) / 2, (vh - dh) / 2, dw, dh);
       return true;
     };
 
@@ -456,9 +503,11 @@ export function AppleScrollStage({
 
     const tick = () => {
       time += reduceMotion ? 0 : 0.016;
-      curScroll += (targetScroll - curScroll) * (reduceMotion ? 1 : 0.1);
-      curMx += (targetMx - curMx) * 0.075;
-      curMy += (targetMy - curMy) * 0.075;
+      // Snappy lerp (Lenis already provides wheel inertia — avoids sluggish double-smoothing)
+      const ds = targetScroll - curScroll;
+      curScroll = reduceMotion || Math.abs(ds) < 0.0005 ? targetScroll : curScroll + ds * 0.34;
+      curMx += (targetMx - curMx) * 0.1;
+      curMy += (targetMy - curMy) * 0.1;
 
       const p = curScroll;
 
@@ -469,9 +518,9 @@ export function AppleScrollStage({
 
       const drewFrames = renderFrameSequence(p);
 
-      // Fade soft left editorial legibility scrim smoothly as Chapter 0 scrolls out
+      // Fade soft left editorial legibility scrim smoothly with Chapter 0
       if (scrimRef.current) {
-        const scrimOp = drewFrames ? clamp(1 - p * 3.4, 0, 1) : 0;
+        const scrimOp = drewFrames ? easeSmooth(1 - (p - 0.08) / 0.18) : 0;
         scrimRef.current.style.opacity = scrimOp.toFixed(3);
       }
 
@@ -479,19 +528,18 @@ export function AppleScrollStage({
       if (!drewFrames) {
         renderParticles(p);
       }
-      // Pure GPU-composited 3D mouse tilt + parallax on the oversized (scale 1.09) canvas
-      // Zero canvas redraws, zero edge seams, true 60fps response!
+      // Pure GPU-composited 3D mouse tilt + parallax on the oversized (scale 1.07) canvas
+      // Only writes style.transform when values actually change
       if (drewFrames && canvas) {
-        if (reduceMotion) {
-          canvas.style.transform = "scale(1.02)";
-        } else {
-          const tx = curMx * -2.0; // stays well inside the 4.5% overscan bleed
-          const ty = curMy * -1.5 + Math.sin(time * 1.2) * 0.4;
-          const ry = curMx * 5.5;
-          const rx = -curMy * 4.0;
-          canvas.style.transform = `perspective(1200px) translate3d(${tx.toFixed(2)}%, ${ty.toFixed(2)}%, 0) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) scale(1.09)`;
+        const nextT = reduceMotion
+          ? "scale(1.02)"
+          : `perspective(1200px) translate3d(${(curMx * -1.8).toFixed(2)}%, ${(curMy * -1.3 + Math.sin(time * 1.1) * 0.32).toFixed(2)}%, 0) rotateX(${(-curMy * 2.8).toFixed(2)}deg) rotateY(${(curMx * 4.0).toFixed(2)}deg) scale(1.07)`;
+        if (nextT !== lastTransform) {
+          lastTransform = nextT;
+          canvas.style.transform = nextT;
         }
-      } else if (canvas && canvas.style.transform !== "none") {
+      } else if (canvas && lastTransform !== "none") {
+        lastTransform = "none";
         canvas.style.transform = "none";
       }
 
@@ -547,19 +595,21 @@ export function AppleScrollStage({
         wordmarkRef.current.style.opacity = String(clamp(1 - p * 0.4, 0.4, 1));
       }
 
-      // Chapter opacity & vertical glide
+      // Chapter opacity & vertical glide — continuous overlapping cubic crossfades (zero dead zone!)
       const setChapter = (el: HTMLDivElement | null, op: number, drift: number) => {
         if (!el) return;
-        const active = op > 0.05;
-        el.style.opacity = op.toFixed(3);
-        el.style.transform = `translate3d(0, ${((1 - op) * drift).toFixed(1)}px, 0)`;
-        el.style.pointerEvents = active ? "auto" : "none";
+        const clampedOp = clamp(op, 0, 1);
+        const visible = clampedOp > 0.01;
+        el.style.visibility = visible ? "visible" : "hidden";
+        el.style.opacity = clampedOp.toFixed(3);
+        el.style.transform = `translate3d(0, ${((1 - clampedOp) * drift).toFixed(1)}px, 0)`;
+        el.style.pointerEvents = clampedOp > 0.25 ? "auto" : "none";
       };
 
-      setChapter(ch0Ref.current, p < 0.04 ? 1 : clamp(1 - (p - 0.04) / 0.16), -24);
-      setChapter(ch1Ref.current, smoothWindow(p, 0.2, 0.1, 0.55, 0.1), 24);
-      setChapter(ch2Ref.current, smoothWindow(p, 0.52, 0.1, 0.82, 0.1), 24);
-      setChapter(ch3Ref.current, clamp((p - 0.78) / 0.14), 26);
+      setChapter(ch0Ref.current, p <= 0.12 ? 1 : easeSmooth(1 - (p - 0.12) / 0.13), -20);
+      setChapter(ch1Ref.current, smoothWindow(p, 0.16, 0.12, 0.60, 0.12), 20);
+      setChapter(ch2Ref.current, smoothWindow(p, 0.50, 0.12, 0.87, 0.10), 20);
+      setChapter(ch3Ref.current, easeSmooth((p - 0.78) / 0.12), 22);
 
       rafId = requestAnimationFrame(tick);
     };
@@ -591,17 +641,21 @@ export function AppleScrollStage({
         className="sticky top-16 h-[calc(100svh-4rem)] w-full overflow-hidden transition-[background] duration-700 ease-out"
         style={{ background: variant.gradient }}
       >
-        {/* Ambient radial rim glows */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -left-24 top-1/4 h-[52vw] w-[52vw] rounded-full blur-[90px] transition-colors duration-700"
-          style={{ background: variant.glowA }}
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-24 bottom-0 h-[48vw] w-[48vw] rounded-full blur-[100px] transition-colors duration-700"
-          style={{ background: variant.glowB }}
-        />
+        {/* Ambient radial rim glows (hidden when full-bleed video plays to save GPU fill rate) */}
+        {!frameSequenceActive && (
+          <>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -left-24 top-1/4 h-[52vw] w-[52vw] rounded-full blur-[90px] transition-colors duration-700"
+              style={{ background: variant.glowA }}
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-24 bottom-0 h-[48vw] w-[48vw] rounded-full blur-[100px] transition-colors duration-700"
+              style={{ background: variant.glowB }}
+            />
+          </>
+        )}
 
         {/* LAYER 1 (z-1): Full-bleed 3D campaign backdrop (hidden automatically once video frames play) */}
         <div className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center overflow-hidden">
@@ -747,14 +801,14 @@ export function AppleScrollStage({
           </div>
         </div>
 
-        {/* CHAPTER 1: Left narrative (crisp frosted glass card for guaranteed legibility) */}
+        {/* CHAPTER 1: Left narrative (crisp solid card — never washes out or lags over video) */}
         <div
           ref={ch1Ref}
           className="pointer-events-none absolute inset-0 z-10 mx-auto flex max-w-7xl items-center px-5 opacity-0 sm:px-8 will-change-transform"
         >
-          <div className="max-w-md rounded-3xl border border-white/70 bg-white/75 p-7 shadow-[0_20px_50px_-20px_rgba(20,20,19,0.14)] backdrop-blur-xl">
+          <div className="max-w-sm rounded-3xl border border-black/[0.06] bg-[#FAF8F4]/[0.94] p-7 shadow-[0_18px_48px_-16px_rgba(20,20,19,0.18)] backdrop-blur-sm">
             <p
-              className="text-[clamp(1.9rem,3.4vw,2.9rem)] font-medium leading-[1.06] tracking-[-0.03em] tabular-nums"
+              className="text-[clamp(1.85rem,3.1vw,2.65rem)] font-medium leading-[1.06] tracking-[-0.03em] tabular-nums"
               style={{ color: variant.accent }}
             >
               {variant.chapter1Stat}
@@ -768,14 +822,14 @@ export function AppleScrollStage({
           </div>
         </div>
 
-        {/* CHAPTER 2: Right narrative (crisp frosted glass card for guaranteed legibility) */}
+        {/* CHAPTER 2: Right narrative (crisp solid card — never washes out or lags over video) */}
         <div
           ref={ch2Ref}
           className="pointer-events-none absolute inset-0 z-10 mx-auto flex max-w-7xl items-center justify-end px-5 opacity-0 sm:px-8 will-change-transform"
         >
-          <div className="max-w-md rounded-3xl border border-white/70 bg-white/75 p-7 text-left shadow-[0_20px_50px_-20px_rgba(20,20,19,0.14)] backdrop-blur-xl">
+          <div className="max-w-sm rounded-3xl border border-black/[0.06] bg-[#FAF8F4]/[0.94] p-7 text-left shadow-[0_18px_48px_-16px_rgba(20,20,19,0.18)] backdrop-blur-sm">
             <p
-              className="text-[clamp(1.9rem,3.4vw,2.9rem)] font-medium leading-[1.06] tracking-[-0.03em] tabular-nums"
+              className="text-[clamp(1.85rem,3.1vw,2.65rem)] font-medium leading-[1.06] tracking-[-0.03em] tabular-nums"
               style={{ color: variant.accent }}
             >
               {variant.chapter2Stat}
@@ -795,7 +849,7 @@ export function AppleScrollStage({
           className="pointer-events-none absolute inset-0 z-10 mx-auto flex max-w-7xl items-center justify-end px-5 opacity-0 sm:px-8 will-change-transform"
         >
           {product && activeSize && (
-            <div className="w-full max-w-md rounded-3xl border border-white/70 bg-white/80 p-7 shadow-[0_24px_60px_-20px_rgba(20,20,19,0.16)] backdrop-blur-xl">
+            <div className="w-full max-w-sm rounded-3xl border border-black/[0.06] bg-[#FAF8F4]/[0.95] p-7 shadow-[0_22px_54px_-16px_rgba(20,20,19,0.2)] backdrop-blur-sm">
               <p className="text-xs font-medium text-ink-muted">
                 {product.categoryLabel} · {product.stock > 0 ? "In stock" : "Out of stock"}
               </p>
@@ -857,7 +911,7 @@ export function AppleScrollStage({
         </div>
 
         {/* Floating Variant Theme Switcher Dock */}
-        <div className="absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/70 bg-white/75 p-1.5 shadow-[0_12px_36px_rgba(20,20,19,0.12)] backdrop-blur-xl">
+        <div className="absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-black/[0.08] bg-[#FAF8F4]/[0.94] p-1.5 shadow-[0_12px_32px_rgba(20,20,19,0.14)] backdrop-blur-sm">
           {VARIANTS.map((v) => {
             const active = v.id === variant.id;
             return (
