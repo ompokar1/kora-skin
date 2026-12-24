@@ -52,6 +52,21 @@ export function Header() {
     router.push(trimmed ? `/shop?q=${encodeURIComponent(trimmed)}` : "/shop");
   }
 
+  function handleNavClick(e: React.MouseEvent<HTMLAnchorElement>, href: string) {
+    setMenuOpen(false);
+    if (!href.startsWith("/#") || pathname !== "/") return;
+    const hash = href.slice(1); // "#ingredients" | "#routines"
+    const target = document.querySelector(hash);
+    if (!(target instanceof HTMLElement)) return;
+    e.preventDefault();
+    window.history.replaceState(null, "", href);
+    if (window.__koraLenis) {
+      window.__koraLenis.scrollTo(target, { offset: -64 });
+    } else {
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
   return (
     <header
       className={`sticky top-0 z-40 border-b transition-[background-color,border-color,box-shadow] duration-250 ease-out backdrop-blur-md ${
@@ -77,6 +92,7 @@ export function Header() {
                 <Link
                   key={link.href}
                   href={link.href}
+                  onClick={(e) => handleNavClick(e, link.href)}
                   className={`relative py-1 text-[14px] transition-colors after:absolute after:bottom-0 after:left-0 after:h-px after:w-full after:origin-left after:bg-ink after:transition-transform after:duration-250 after:ease-[cubic-bezier(0.23,1,0.32,1)] ${
                     active
                       ? "font-medium text-ink after:scale-x-100"
@@ -191,7 +207,7 @@ export function Header() {
               <li key={link.href}>
                 <Link
                   href={link.href}
-                  onClick={() => setMenuOpen(false)}
+                  onClick={(e) => handleNavClick(e, link.href)}
                   className="block rounded-xl px-3 py-2.5 text-[15px] font-medium text-ink hover:bg-surface"
                 >
                   {link.label}

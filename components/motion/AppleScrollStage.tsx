@@ -266,7 +266,11 @@ export function AppleScrollStage({
       ? Math.max(0, sectionRef.current.getBoundingClientRect().top + window.scrollY)
       : 0;
     if (Math.abs(window.scrollY - sectionTop) > 24) {
-      window.scrollTo({ top: sectionTop, behavior: "smooth" });
+      if (window.__koraLenis) {
+        window.__koraLenis.scrollTo(sectionTop);
+      } else {
+        window.scrollTo({ top: sectionTop, behavior: "smooth" });
+      }
     }
   }
 

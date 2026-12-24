@@ -3,10 +3,16 @@
 import { useEffect } from "react";
 import Lenis from "lenis";
 
+declare global {
+  interface Window {
+    __koraLenis?: Lenis | null;
+  }
+}
+
 /**
  * Inertial smooth scrolling via darkroomengineering/lenis.
- * Wraps native scroll so position: sticky, scroll progress bars, and keyboard
- * navigation continue working naturally. Skipped for reduced-motion users.
+ * Exposed via window.__koraLenis so hash links and variant resets stay in sync
+ * with Lenis instead of fighting its internal scroll target.
  */
 export function SmoothScroll({ children }: { children: React.ReactNode }) {
   useEffect(() => {
@@ -16,7 +22,19 @@ export function SmoothScroll({ children }: { children: React.ReactNode }) {
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
       wheelMultiplier: 1.0,
+      anchors: { offset: -64 },
     });
+    window.__koraLenis = lenis;
+
+    // If arriving on a URL with a #hash (e.g. /shop -> /#ingredients), sync Lenis right away
+    if (window.location.hash) {
+      const target = document.querySelector(window.location.hash);
+      if (target instanceof HTMLElement) {
+        requestAnimationFrame(() => {
+          lenis.scrollTo(target, { offset: -64, immediate: true });
+        });
+      }
+    }
 
     let rafId = 0;
     const raf = (time: number) => {
@@ -27,6 +45,7 @@ export function SmoothScroll({ children }: { children: React.ReactNode }) {
 
     return () => {
       cancelAnimationFrame(rafId);
+      if (window.__koraLenis === lenis) window.__koraLenis = null;
       lenis.destroy();
     };
   }, []);
