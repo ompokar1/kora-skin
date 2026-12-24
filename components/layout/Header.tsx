@@ -8,9 +8,8 @@ import { useStore } from "@/components/providers/StoreProvider";
 
 const NAV_LINKS = [
   { href: "/shop", label: "Shop" },
-  { href: "/shop?category=serums", label: "Serums" },
-  { href: "/shop?category=moisturizers", label: "Moisturizers" },
-  { href: "/shop?category=sun-care", label: "Sun care" },
+  { href: "/#ingredients", label: "Ingredients" },
+  { href: "/#routines", label: "Routines" },
 ];
 
 export function Header() {
@@ -73,9 +72,7 @@ export function Header() {
           <nav aria-label="Primary" className="hidden items-center gap-6 md:flex">
             {NAV_LINKS.map((link) => {
               const active =
-                link.href === "/shop"
-                  ? pathname === "/shop"
-                  : pathname.startsWith(link.href);
+                link.href === "/shop" ? pathname.startsWith("/shop") : false;
               return (
                 <Link
                   key={link.href}

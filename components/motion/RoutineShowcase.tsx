@@ -95,7 +95,7 @@ export function RoutineShowcase({ products }: { products: Product[] }) {
   }
 
   return (
-    <section className="border-y border-border bg-white">
+    <section id="routines" className="scroll-mt-16 border-y border-border bg-white">
       <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-20 sm:px-8 lg:grid-cols-12 lg:gap-16">
         <div className="lg:col-span-6">
           {/* Sliding pill AM/PM switcher */}

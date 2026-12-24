@@ -87,7 +87,8 @@ export function FormulaInspector() {
 
   return (
     <section
-      className="transition-[background] duration-700 ease-out"
+      id="ingredients"
+      className="scroll-mt-16 transition-[background] duration-700 ease-out"
       style={{ background: current.gradient }}
     >
       <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-24 sm:px-8 lg:grid-cols-12 lg:gap-16">
