@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { preload } from "react-dom";
 import { ArrowRight, Check } from "lucide-react";
 import { listProducts, listReviews } from "@/lib/db";
 import { ProductCard } from "@/components/product/ProductCard";
@@ -19,6 +20,11 @@ import { CountUp } from "@/components/motion/CountUp";
 export const revalidate = 60;
 
 export default async function HomePage() {
+  preload("/frames/c15-amber/frame-001.webp", {
+    as: "image",
+    type: "image/webp",
+    fetchPriority: "high",
+  });
   const [allProducts, allReviews] = await Promise.all([
     listProducts(),
     listReviews(),

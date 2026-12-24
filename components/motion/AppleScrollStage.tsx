@@ -15,6 +15,7 @@ interface VariantTheme {
   slug: string; // matches Product.slug
   frameDir: string; // optional public/frames/<frameDir>/manifest.json
   hasFrames?: boolean; // true only when frames exist in public/frames/<frameDir>/
+  frameCount?: number; // skip manifest.json fetch when known at build time
   fullBleedImage?: string; // optional 16:9 3D campaign render
   cutoutMask?: string; // alpha mask so watermark sits physically BEHIND the 3D object
   wordmark: string;
@@ -42,6 +43,7 @@ const VARIANTS: VariantTheme[] = [
     slug: "c15-brightening-serum",
     frameDir: "c15-amber",
     hasFrames: true,
+    frameCount: 72,
     fullBleedImage: "/images/hero-c15-3d.jpg",
     cutoutMask: "/images/hero-c15-mask.png?v=2",
     wordmark: "Vitamin C",
@@ -70,6 +72,7 @@ const VARIANTS: VariantTheme[] = [
     slug: "ceramide-barrier-cream",
     frameDir: "ceramide-ivory",
     hasFrames: true,
+    frameCount: 72,
     fullBleedImage: "/images/hero-ceramide-3d.jpg",
     cutoutMask: "/images/hero-ceramide-mask.png?v=2",
     wordmark: "Ceramides",
@@ -98,6 +101,7 @@ const VARIANTS: VariantTheme[] = [
     slug: "mineral-shield-spf50",
     frameDir: "mineral-sage",
     hasFrames: true,
+    frameCount: 72,
     fullBleedImage: "/images/hero-mineral-3d.jpg",
     cutoutMask: "/images/hero-mineral-mask.png?v=2",
     wordmark: "Mineral Spf",
@@ -126,6 +130,7 @@ const VARIANTS: VariantTheme[] = [
     slug: "pink-kaolin-reset-mask",
     frameDir: "kaolin-blush",
     hasFrames: true,
+    frameCount: 72,
     fullBleedImage: "/images/hero-kaolin-3d.jpg",
     cutoutMask: "/images/hero-kaolin-mask.png?v=2",
     wordmark: "Pink Kaolin",
@@ -279,98 +284,110 @@ export function AppleScrollStage({
     loadedFramesRef.current = [];
     setFrameSequenceActive(false);
 
-    fetch(`/frames/${variant.frameDir}/manifest.json`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then(
-        (
-          manifest: {
-            count?: number;
-            prefix?: string;
-            pad?: number;
-            ext?: string;
-          } | null
-        ) => {
-          if (cancelled || !manifest?.count || manifest.count < 2) return;
-          const count = Math.min(300, manifest.count);
-          const prefix = manifest.prefix ?? "frame-";
-          const pad = manifest.pad ?? 3;
-          const ext = manifest.ext ?? "webp";
-          const entries: FrameEntry[] = new Array(count);
-          framesCacheRef.current[variant.frameDir] = entries;
-          let activated = false;
+    let bgTimer: number | undefined;
 
-          const loadFrame = (idx: number, highPriority = false) => {
-            if (cancelled || entries[idx]) return;
-            const img = new window.Image();
-            img.decoding = "async";
-            if (highPriority) {
-              img.fetchPriority = "high";
-            }
-            const entry: FrameEntry = { el: img, bitmap: null, ready: false };
-            entries[idx] = entry;
-            const num = String(idx + 1).padStart(pad, "0");
-            img.src = `/frames/${variant.frameDir}/${prefix}${num}.${ext}`;
-            img.onload = () => {
-              if (cancelled) return;
-              // Pre-decode off the main thread so scroll drawImage never stutters
-              if (typeof createImageBitmap === "function") {
-                createImageBitmap(img)
-                  .then((bm) => {
-                    if (cancelled) {
-                      bm.close();
-                      return;
-                    }
-                    entry.bitmap = bm;
-                    entry.ready = true;
-                    if (!activated) {
-                      activated = true;
-                      loadedFramesRef.current = entries;
-                      setFrameSequenceActive(true);
-                    }
-                  })
-                  .catch(() => {
-                    entry.ready = true;
-                    if (!activated) {
-                      activated = true;
-                      loadedFramesRef.current = entries;
-                      setFrameSequenceActive(true);
-                    }
-                  });
-              } else {
+    const startLoading = (manifest: {
+      count: number;
+      prefix?: string;
+      pad?: number;
+      ext?: string;
+    }) => {
+      if (cancelled || manifest.count < 2) return;
+      const count = Math.min(300, manifest.count);
+      const prefix = manifest.prefix ?? "frame-";
+      const pad = manifest.pad ?? 3;
+      const ext = manifest.ext ?? "webp";
+      const entries: FrameEntry[] = new Array(count);
+      framesCacheRef.current[variant.frameDir] = entries;
+      let activated = false;
+
+      const loadFrame = (idx: number, highPriority = false) => {
+        if (cancelled || entries[idx]) return;
+        const img = new window.Image();
+        img.decoding = "async";
+        if (highPriority) {
+          img.fetchPriority = "high";
+        }
+        const entry: FrameEntry = { el: img, bitmap: null, ready: false };
+        entries[idx] = entry;
+        const num = String(idx + 1).padStart(pad, "0");
+        img.src = `/frames/${variant.frameDir}/${prefix}${num}.${ext}`;
+        img.onload = () => {
+          if (cancelled) return;
+          if (typeof createImageBitmap === "function") {
+            createImageBitmap(img)
+              .then((bm) => {
+                if (cancelled) {
+                  bm.close();
+                  return;
+                }
+                entry.bitmap = bm;
                 entry.ready = true;
                 if (!activated) {
                   activated = true;
                   loadedFramesRef.current = entries;
                   setFrameSequenceActive(true);
                 }
-              }
-            };
-          };
-
-          // Pass 1: load first frame at high priority + coarse keyframes immediately
-          loadFrame(0, true);
-          for (let i = 6; i < count; i += 6) {
-            loadFrame(i);
-          }
-          loadFrame(count - 1);
-
-          // Pass 2: pre-decode remaining frames smoothly in the background
-          const timer = window.setTimeout(() => {
-            if (cancelled) return;
-            for (let i = 0; i < count; i++) {
-              loadFrame(i);
+              })
+              .catch(() => {
+                entry.ready = true;
+                if (!activated) {
+                  activated = true;
+                  loadedFramesRef.current = entries;
+                  setFrameSequenceActive(true);
+                }
+              });
+          } else {
+            entry.ready = true;
+            if (!activated) {
+              activated = true;
+              loadedFramesRef.current = entries;
+              setFrameSequenceActive(true);
             }
-          }, 80);
+          }
+        };
+      };
 
-          return () => window.clearTimeout(timer);
+      // Pass 1: load first frame at high priority + coarse keyframes immediately
+      loadFrame(0, true);
+      for (let i = 6; i < count; i += 6) {
+        loadFrame(i);
+      }
+      loadFrame(count - 1);
+
+      // Pass 2: pre-decode remaining frames smoothly in the background
+      bgTimer = window.setTimeout(() => {
+        if (cancelled) return;
+        for (let i = 0; i < count; i++) {
+          loadFrame(i);
         }
-      )
-      .catch(() => {});
+      }, 80);
+    };
+
+    if (variant.frameCount && variant.frameCount > 1) {
+      // Zero extra round-trip: skip manifest.json fetch completely
+      startLoading({ count: variant.frameCount, prefix: "frame-", pad: 3, ext: "webp" });
+    } else {
+      fetch(`/frames/${variant.frameDir}/manifest.json`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((manifest: { count?: number; prefix?: string; pad?: number; ext?: string } | null) => {
+          if (manifest?.count) {
+            startLoading({
+              count: manifest.count,
+              prefix: manifest.prefix,
+              pad: manifest.pad,
+              ext: manifest.ext,
+            });
+          }
+        })
+        .catch(() => {});
+    }
 
     return () => {
       cancelled = true;
+      if (bgTimer !== undefined) window.clearTimeout(bgTimer);
     };
-  }, [variant.frameDir, variant.hasFrames, enableFrameSequence]);
+  }, [variant.frameDir, variant.hasFrames, variant.frameCount, enableFrameSequence]);
 
   // Unified 60fps scroll + spring mouse animation loop (zero React re-renders per frame)
   useEffect(() => {
